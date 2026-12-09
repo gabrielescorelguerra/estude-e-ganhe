@@ -432,3 +432,16 @@ input[type='range'] { width: 100%; accent-color: var(--ink); }
 }
 
 .bar.loss > i { background: var(--danger); }
+
+/* metas semanais */
+.goal-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.goal-list li { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--rule); }
+.goal-list li:first-child { border-top: 0; }
+.goal-main { display: grid; gap: 5px; min-width: 0; }
+.goal-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-list li.done .goal-main b { color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--ink-3); }
+.check { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid var(--rule-strong); background: var(--surface); display: grid; place-items: center; color: transparent; padding: 0; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.12s; }
+.check.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.check.auto { border-style: dashed; pointer-events: none; }
+.check.auto.on { border-style: solid; }
+button.check:active { transform: scale(0.88); }

@@ -6,7 +6,9 @@ import { DEFAULT_POMODORO, advance, newPomo, skipBreak as skipBreakCore, type Ph
 import { addDays, dayKey } from '../core/plan';
 import { elapsedSeconds, isRunning, pauseSegments, resumeSegments, votesFor } from '../core/timer';
 import { allocKey, allocatedTotal } from '../core/tally';
-import { addPlacements, snapOf } from '../core/timelapse';
+import { fold } from './fold';
+import type { GoalResult } from './goalsRun';
+import { goalProgress, thisWeek, type WeeklyGoal } from '../core/goals';
 import type { Placement } from '../core/strategies';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -20,6 +22,9 @@ export interface PersistedState {
   labels: string[];
   theme: Theme;
   badges: Record<string, number>;
+  goals: WeeklyGoal[];
+  /** marcações das metas livres: "semana|meta" */
+  goalChecks: Record<string, boolean>;
   pomodoro: PomodoroConfig;
   reminders: RemindersConfig;
   prefs: Prefs;
@@ -45,9 +50,14 @@ interface Actions {
   importAll: (json: string) => boolean;
   resetAll: () => void;
 
-  addCampaign: (c: Omit<Campaign, 'id' | 'createdAt' | 'allocations' | 'status' | 'strategy' | 'opposition' | 'settledThrough' | 'lastFreeDay' | 'losses' | 'bonus' | 'snapshot' | 'boost' | 'lastEventDay' | 'feed' | 'history'> & Partial<Pick<Campaign, 'strategy'>>) => string;
+  addCampaign: (c: Omit<Campaign, 'id' | 'createdAt' | 'allocations' | 'status' | 'strategy' | 'opposition' | 'settledThrough' | 'lastFreeDay' | 'losses' | 'bonus' | 'snapshot' | 'boost' | 'lastEventDay' | 'feed' | 'history' | 'goalLog' | 'goalsSettledWeek'> & Partial<Pick<Campaign, 'strategy'>>) => string;
   applySettlement: (campaignId: string, p: Settlement) => void;
   recordHistory: (campaignId: string, day: string, snap: DaySnap) => void;
+  addGoal: (g: Omit<WeeklyGoal, 'id' | 'createdWeek'>) => void;
+  updateGoal: (id: string, patch: Partial<Omit<WeeklyGoal, 'id'>>) => void;
+  deleteGoal: (id: string) => void;
+  toggleCheck: (week: string, goalId: string) => void;
+  applyGoalResult: (campaignId: string, r: GoalResult) => void;
   unlockBadges: (ids: string[]) => void;
   setPomodoro: (p: Partial<PomodoroConfig>) => void;
   setReminders: (p: Partial<RemindersConfig>) => void;
@@ -92,6 +102,8 @@ export const useStore = create<Store>()(
       labels: [],
       theme: 'auto',
       badges: {},
+      goals: [],
+      goalChecks: {},
       pomodoro: DEFAULT_POMODORO,
       reminders: DEFAULT_REMINDERS,
       prefs: DEFAULT_PREFS,
@@ -177,45 +189,29 @@ export const useStore = create<Store>()(
           ...c, strategy: c.strategy ?? { kind: 'manual' }, id, createdAt: Date.now(), allocations: {}, status: 'ativa',
           opposition: {}, losses: [], lastFreeDay: null, settledThrough: addDays(dayKey(Date.now()), -1),
           bonus: {}, snapshot: {}, boost: null, lastEventDay: null, feed: [], history: {},
+          goalLog: Object.fromEntries(get().goals.filter((g) => goalProgress(g, thisWeek(), get().sessions, get().goalChecks).done).map((g) => [`aw|${thisWeek()}|${g.id}`, true as const])),
+          goalsSettledWeek: addDays(thisWeek(), -7),
         };
         set({ campaigns: [camp, ...get().campaigns], activeCampaignId: id });
         return id;
       },
       applySettlement: (campaignId, s) =>
         set({
-          campaigns: get().campaigns.map((c) => {
-            if (c.id !== campaignId) return c;
-            const merge = (base: Record<string, number>, ps: Placement[]) => {
-              const out = { ...base };
-              for (const p of ps) out[allocKey(p.place, p.nr)] = (out[allocKey(p.place, p.nr)] ?? 0) + p.votes;
-              return out;
-            };
-            // retrato de cada dia que teve mudança, para a retrospectiva mostrar tudo no dia certo
-            const history = { ...c.history };
-            const hdays = Object.keys(history).sort();
-            let o = snapOf({ allocations: {}, bonus: {}, opposition: c.opposition }).o;
-            const dayList = [...new Set([...Object.keys(s.oppByDay ?? {}), ...Object.keys(s.bonusByDay ?? {})])].sort();
-            for (const day of dayList) {
-              const prevKey = [...hdays].reverse().find((h) => h <= day);
-              let st = prevKey ? history[prevKey].s : snapOf(c).s;
-              o = addPlacements(o, s.oppByDay?.[day] ?? []);
-              st = addPlacements(st, s.bonusByDay?.[day] ?? []);
-              history[day] = { s: st, o: { ...o } };
-              hdays.push(day);
-              hdays.sort();
-            }
-            return {
+          campaigns: get().campaigns.map((c) =>
+            c.id !== campaignId ? c : {
               ...c,
-              history,
-              opposition: merge(c.opposition, s.opposition),
-              bonus: merge(c.bonus, s.bonus),
+              ...fold(c, { opposition: s.opposition, bonus: s.bonus, oppByDay: s.oppByDay ?? {}, bonusByDay: s.bonusByDay ?? {}, feed: s.feed }),
               losses: [...s.losses, ...c.losses].slice(0, 200),
-              feed: [...s.feed, ...c.feed].slice(0, 60),
               settledThrough: s.settledThrough, lastFreeDay: s.lastFreeDay, snapshot: s.snapshot,
               boost: s.boost ?? c.boost, lastEventDay: s.lastEventDay ?? c.lastEventDay,
-            };
-          }),
+            }),
         }),
+      addGoal: (g) => set({ goals: [...get().goals, { ...g, id: uid(), createdWeek: thisWeek() }] }),
+      updateGoal: (id, patch) => set({ goals: get().goals.map((g) => (g.id === id ? { ...g, ...patch } : g)) }),
+      deleteGoal: (id) => set({ goals: get().goals.filter((g) => g.id !== id) }),
+      toggleCheck: (week, goalId) => set({ goalChecks: { ...get().goalChecks, [`${week}|${goalId}`]: !get().goalChecks[`${week}|${goalId}`] } }),
+      applyGoalResult: (campaignId, r) =>
+        set({ campaigns: get().campaigns.map((c) => (c.id === campaignId ? { ...c, ...fold(c, r), goalLog: { ...c.goalLog, ...r.log }, goalsSettledWeek: r.goalsSettledWeek } : c)) }),
       recordHistory: (campaignId, day, snap) =>
         set({ campaigns: get().campaigns.map((c) => (c.id === campaignId ? { ...c, history: { ...c.history, [day]: snap } } : c)) }),
       unlockBadges: (ids) => set({ badges: { ...get().badges, ...Object.fromEntries(ids.map((id) => [id, Date.now()])) } }),
@@ -257,7 +253,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'estude-e-ganhe/v1',
-      version: 5,
+      version: 6,
       migrate: (persisted) => {
         const st = persisted as PersistedState;
         const today = dayKey(Date.now());
@@ -270,6 +266,9 @@ export const useStore = create<Store>()(
           status: (c.status as string) === 'expirada' ? 'derrota' : c.status,
         }));
         st.badges = st.badges ?? {};
+        st.goals = st.goals ?? [];
+        st.goalChecks = st.goalChecks ?? {};
+        st.campaigns = st.campaigns.map((c) => ({ ...c, goalLog: c.goalLog ?? {}, goalsSettledWeek: c.goalsSettledWeek ?? addDays(thisWeek(), -7) }));
         st.pomodoro = { ...DEFAULT_POMODORO, ...(st.pomodoro ?? {}) };
         st.reminders = { ...DEFAULT_REMINDERS, ...(st.reminders ?? {}) };
         st.prefs = { ...DEFAULT_PREFS, ...(st.prefs ?? {}) };
@@ -277,6 +276,7 @@ export const useStore = create<Store>()(
       },
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
+        goals: s.goals, goalChecks: s.goalChecks,
         sessions: s.sessions, active: s.active, campaigns: s.campaigns,
         activeCampaignId: s.activeCampaignId, dailyGoalMin: s.dailyGoalMin, labels: s.labels, theme: s.theme, badges: s.badges,
         pomodoro: s.pomodoro, reminders: s.reminders, prefs: s.prefs,

@@ -3,7 +3,7 @@ import { loadElection, loadElectionIndex, type ElectionMeta } from '../../data/l
 import type { Election, Round } from '../../core/types';
 import {
   DIFFICULTY_LABEL, FREE_RATE, addDays, dayKey, difficulty, fmtCompact, fmtDuration, fmtInt, fmtPct,
-  goalFor, marginVotes, officialTally, planRate, sum,
+  goalFor, goalShareEffective, marginVotes, officialTally, planRate, sum,
 } from '../../core';
 import { useStore, useUi } from '../../state/store';
 import type { Game } from '../../state/useGame';
@@ -65,7 +65,10 @@ export function CampaignSetup({ election: current, mode, game }: { election: Ele
   const leading = g0.deficit <= 0 && g0.kind !== 'avancar';
   const effMargin = leading ? marginPct : 0;
   const goal = goalFor(round, focusNr, base, marginVotes(effMargin, total));
-  const plan = planRate(goal.needed, days, minutes);
+  const nGoals = useStore((s) => s.goals.length);
+  const share = goalShareEffective(nGoals);
+  // as metas semanais rendem votos extras: a taxa por minuto pode ser menor
+  const plan = planRate(goal.needed, days, minutes * (1 + share));
   const rate = free ? Math.max(1, Math.round(freeRate)) : plan.rate;
   const diff = difficulty(minutes);
   const rival = election.candidates[goal.rivalNr];
@@ -181,7 +184,8 @@ export function CampaignSetup({ election: current, mode, game }: { election: Ele
           <span className="big num">1 min = {fmtInt(rate)} votos</span>
           <span className="small muted">
             {fmtInt(rate * 60)} votos por hora de estudo
-            {!free && <> · {fmtDuration(plan.totalMinutes * 60)} planejados em {days} dias · dificuldade <b>{DIFFICULTY_LABEL[diff]}</b></>}
+            {!free && <> · {fmtDuration(days * minutes * 60)} planejados em {days} dias · dificuldade <b>{DIFFICULTY_LABEL[diff]}</b></>}
+            {!free && share > 0 && <><br />Contando com as suas {nGoals} {nGoals === 1 ? 'meta semanal' : 'metas semanais'}, que podem render até {Math.round(share * 100)}% a mais de votos. Sem cumpri-las, você precisa estudar mais.</>}
           </span>
           {stuck && <span className="small study-text">Aumente a folga, ou escolha outro candidato, para criar um desafio.</span>}
         </div>

@@ -10,6 +10,7 @@ export interface BadgeStats {
   nightOwl: boolean;
   counters: number;
   events: number;
+  goalsDone: number;
 }
 
 export interface BadgeDef {
@@ -36,5 +37,7 @@ export const BADGES: BadgeDef[] = [
   { id: 'segundo-turno', name: 'Segundo turno', desc: 'Leve um candidato ao 2º turno.', check: (s) => s.advanced },
   { id: 'vitoria', name: 'Vitória', desc: 'Vença um 2º turno.', check: (s) => s.won },
   { id: 'resiliente', name: 'Resiliente', desc: 'Sofra 3 contra-ataques e continue na disputa.', check: (s) => s.counters >= 3 },
+  { id: 'meta-primeira', name: 'Meta cumprida', desc: 'Cumpra uma meta semanal.', check: (s) => s.goalsDone >= 1 },
+  { id: 'metas-dez', name: 'Organizado', desc: 'Cumpra 10 metas semanais.', check: (s) => s.goalsDone >= 10 },
   { id: 'noticias', name: 'Nas manchetes', desc: 'Passe por 5 eventos de campanha.', check: (s) => s.events >= 5 },
 ];

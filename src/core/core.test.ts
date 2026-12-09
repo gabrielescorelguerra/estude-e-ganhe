@@ -153,7 +153,7 @@ describe('eventos', () => {
   });
 });
 describe('conquistas', () => {
-  const base = { sessions: 0, totalSeconds: 0, streak: 0, longestSessionMin: 0, flips: 0, advanced: false, won: false, earlyBird: false, nightOwl: false, counters: 0, events: 0 };
+  const base = { sessions: 0, totalSeconds: 0, streak: 0, longestSessionMin: 0, flips: 0, advanced: false, won: false, earlyBird: false, nightOwl: false, counters: 0, events: 0, goalsDone: 0 };
   it('ids únicos e nada desbloqueado do zero', () => {
     expect(new Set(BADGES.map((b) => b.id)).size).toBe(BADGES.length);
     expect(BADGES.filter((b) => b.check(base))).toEqual([]);
@@ -236,5 +236,68 @@ describe('retrospectiva', () => {
     expect(r.frames[1].study['SP|22']).toBe(400);
     expect(r.frames[2].study['SP|22']).toBe(800);
     expect(r.frames[3].study['SP|22']).toBe(1100);
+  });
+});
+
+import { weekKey, goalProgress, goalValue, goalShareEffective, norm, type WeeklyGoal as Goal } from './goals';
+describe('metas', () => {
+  it('a semana começa na segunda', () => {
+    expect(weekKey('2026-12-09')).toBe('2026-12-07'); // quarta
+    expect(weekKey('2026-12-07')).toBe('2026-12-07'); // segunda
+    expect(weekKey('2026-12-13')).toBe('2026-12-07'); // domingo
+    expect(weekKey('2026-12-14')).toBe('2026-12-14');
+  });
+  it('matéria: casa pelo rótulo sem acento e conta sessões ou minutos', () => {
+    const g: Goal = { id: 'g', kind: 'materia', label: 'Calculo', unit: 'sessoes', target: 2, createdWeek: '2026-12-07' };
+    const mk = (d: string, label: string, sec = 1800): Session => ({ id: d + label, campaignId: null, label, start: new Date(d + 'T10:00:00').getTime(), end: 0, seconds: sec, rate: 1, votes: 0 });
+    const ss = [mk('2026-12-07', 'Cálculo diferencial'), mk('2026-12-09', 'cálculo'), mk('2026-12-10', 'Direito'), mk('2026-12-14', 'Cálculo')];
+    expect(goalProgress(g, '2026-12-07', ss, {})).toEqual({ value: 2, target: 2, done: true });
+    expect(goalProgress({ ...g, unit: 'min', target: 90 }, '2026-12-07', ss, {})).toMatchObject({ value: 60, done: false });
+    expect(norm('Cálculo II!')).toBe('calculo ii');
+  });
+  it('manual: marcado por semana', () => {
+    const g: Goal = { id: 'x', kind: 'manual', label: 'Revisar', unit: 'sessoes', target: 1, createdWeek: '2026-12-07' };
+    expect(goalProgress(g, '2026-12-07', [], { '2026-12-07|x': true }).done).toBe(true);
+    expect(goalProgress(g, '2026-12-14', [], { '2026-12-07|x': true }).done).toBe(false);
+  });
+  it('valor por meta: teto de um dia e no máximo 30% da semana no total', () => {
+    const day = 1000 * 60;
+    expect(goalValue(1000, 60, 1)).toBe(day);
+    expect(goalValue(1000, 60, 3) * 3).toBe(Math.round(day * 7 * 0.3));
+    expect(goalValue(1000, 60, 10) * 10).toBeLessThanOrEqual(Math.round(day * 7 * 0.3) + 10);
+    expect(goalShareEffective(1)).toBeCloseTo(1 / 7);
+    expect(goalShareEffective(5)).toBe(0.3);
+    expect(goalValue(1000, 60, 0)).toBe(0);
+  });
+});
+
+import { runGoals } from '../state/goalsRun';
+describe('metas: apuração', () => {
+  const election = {
+    candidates: { 1: { name: 'A' }, 2: { name: 'B' } }, rounds: [{ round: 1, candidates: [1, 2] }, { round: 2, candidates: [1, 2] }],
+    places: [{ id: 'SP', name: 'SP', kind: 'uf', votes: [[0, 0], [60, 40]] }, { id: 'RJ', name: 'RJ', kind: 'uf', votes: [[0, 0], [30, 30]] }],
+  } as unknown as Election;
+  const campaign = (extra = {}) => ({ id: 'c', createdAt: new Date('2026-11-30T10:00:00').getTime(), round: 2, focusNr: 1, rate: 1000, dailyGoalMin: 60, goalLog: {}, goalsSettledWeek: '2026-11-23', ...extra }) as unknown as Campaign;
+  const goal = { id: 'g1', kind: 'materia', label: 'Cálculo', unit: 'sessoes', target: 2, createdWeek: '2026-11-30' } as const;
+  const ss = (d: string): Session => ({ id: d, campaignId: 'c', label: 'Cálculo', start: new Date(d + 'T10:00:00').getTime(), end: 0, seconds: 1800, rate: 1000, votes: 0 });
+  it('premia na hora em que a meta é cumprida, uma única vez', () => {
+    const base = { campaign: campaign(), goals: [goal], checks: {}, election, rivalNr: 2 };
+    const r = runGoals({ ...base, sessions: [ss('2026-12-01'), ss('2026-12-02')], today: '2026-12-03' })!;
+    expect(r.bonus.reduce((a, p) => a + p.votes, 0)).toBe(60000);
+    expect(r.log['aw|2026-11-30|g1']).toBe(true);
+    // já premiada: nada novo
+    expect(runGoals({ ...base, campaign: campaign({ goalLog: r.log, goalsSettledWeek: r.goalsSettledWeek }), sessions: [ss('2026-12-01'), ss('2026-12-02')], today: '2026-12-03' })).toBeNull();
+  });
+  it('semana fechada sem cumprir: o adversário ganha metade do valor; a semana de criação não pune', () => {
+    const base = { goals: [{ ...goal, createdWeek: '2026-11-23' }], checks: {}, election, rivalNr: 2, sessions: [ss('2026-12-01')] };
+    const r = runGoals({ ...base, campaign: campaign({ createdAt: new Date('2026-11-24T10:00:00').getTime(), goalsSettledWeek: '2026-11-16' }), today: '2026-12-08' })!; // semana 30/11 fechou com 1 de 2
+    expect(r.opposition.reduce((a, p) => a + p.votes, 0)).toBe(30000);
+    expect(r.oppByDay['2026-12-06']).toBeDefined();
+    const c2 = campaign({ createdAt: new Date('2026-12-02T10:00:00').getTime() });
+    expect(runGoals({ ...base, campaign: c2, today: '2026-12-08' })!.opposition).toEqual([]);
+  });
+  it('meta criada na própria semana não é punida nela', () => {
+    const r = runGoals({ campaign: campaign(), goals: [goal], checks: {}, election, rivalNr: 2, sessions: [], today: '2026-12-08' })!;
+    expect(r.opposition).toEqual([]);
   });
 });

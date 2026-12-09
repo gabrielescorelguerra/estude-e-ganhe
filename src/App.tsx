@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { Election } from './core/types';
 import { applyStrategy, dayKey, elapsedSeconds, fmtClock, isRunning, secondsByDay, streak, winnerOf, addTallies, officialTally, studyTally, oppTally, BADGES, type BadgeStats } from './core';
 import { runSettlement } from './state/settle';
+import { runGoals } from './state/goalsRun';
 import { pomoView } from './core';
 import { Toasts } from './ui/Toasts';
 import { Retrospective } from './features/retro/Retrospective';
@@ -56,7 +57,7 @@ function Shell({ election }: { election: Election }) {
     const r = document.documentElement;
     if (theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', theme === 'claro' ? 'light' : 'dark');
   }, [theme]);
-  const { place, setStrategy, patchCampaign, campaigns, applySettlement, sessions, badges, unlockBadges, dailyGoalMin } = useStore();
+  const { place, setStrategy, patchCampaign, campaigns, applySettlement, sessions, badges, unlockBadges, dailyGoalMin, goals, goalChecks, applyGoalResult } = useStore();
   const toast = useUi((u) => u.toast);
   const [today, setToday] = useState(() => dayKey(Date.now()));
   useEffect(() => {
@@ -169,6 +170,15 @@ function Shell({ election }: { election: Election }) {
     openCampaign('derrota');
   }, [lost, game, patchCampaign, openCampaign]);
 
+  // metas semanais: prêmio ao cumprir, punição quando a semana fecha sem cumprir
+  useEffect(() => {
+    if (!game || !camp || camp.status !== 'ativa' || camp.mode === 'livre' || game.goal.reached) return;
+    const r = runGoals({ campaign: camp, goals, checks: goalChecks, sessions, election, today, rivalNr: game.goal.rivalNr });
+    if (!r) return;
+    applyGoalResult(camp.id, r);
+    r.feed.slice(0, 2).forEach((f) => toast({ title: f.title, text: f.text, tone: f.tone }));
+  }, [camp, game, goals, goalChecks, sessions, today, election, applyGoalResult, toast]);
+
   // histórico diário (alimenta a retrospectiva)
   const recordHistory = useStore((s) => s.recordHistory);
   useEffect(() => {
@@ -200,6 +210,7 @@ function Shell({ election }: { election: Election }) {
       nightOwl: sessions.some((x) => hour(x.start) >= 23),
       counters: campaigns.reduce((a, c) => a + c.feed.filter((f) => f.kind === 'contra').length, 0),
       events: campaigns.reduce((a, c) => a + c.feed.filter((f) => f.kind === 'evento').length, 0),
+      goalsDone: campaigns.reduce((a, c) => a + Object.keys(c.goalLog ?? {}).filter((k) => k.startsWith('aw|')).length, 0),
     };
     const fresh = BADGES.filter((b) => !badges[b.id] && b.check(stats));
     if (!fresh.length) return;

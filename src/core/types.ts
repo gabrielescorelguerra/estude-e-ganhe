@@ -103,6 +103,10 @@ export interface Campaign {
   feed: FeedItem[];
   /** retrato do fim de cada dia, por estado: usado na retrospectiva */
   history: Record<string, DaySnap>;
+  /** metas semanais já premiadas/punidas: "aw|semana|meta" e "pen|semana|meta" */
+  goalLog: Record<string, true>;
+  /** última semana (segunda-feira) já fechada para as metas */
+  goalsSettledWeek: string;
 }
 
 /** votos por "UF|candidato" */
@@ -111,7 +115,7 @@ export interface DaySnap { s: Record<string, number>; o: Record<string, number> 
 export interface FeedItem {
   id: string;
   day: string;
-  kind: 'contra' | 'evento' | 'perda';
+  kind: 'contra' | 'evento' | 'perda' | 'meta';
   title: string;
   text: string;
   tone: 'bom' | 'ruim' | 'neutro';

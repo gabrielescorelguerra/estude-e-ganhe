@@ -9,6 +9,7 @@ import { useNow } from '../timer/useNow';
 import { ResultBars } from '../../ui/bits';
 import { Count } from '../../ui/motion';
 import { IconPlay } from '../../ui/icons';
+import { GoalsCard } from '../goals/GoalsCard';
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -100,6 +101,8 @@ export function HomePage({ election }: { election: Election }) {
           <span className="small muted">Saldo: <b className="num study-text"><Count value={Math.max(0, game.wallet)} /></b></span>
         </div>
       </section>
+
+      <GoalsCard election={election} game={game} />
 
       <div className="home-cols">
         <section className="card">
