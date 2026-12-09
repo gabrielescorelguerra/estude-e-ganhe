@@ -16,6 +16,16 @@ export function snapOf(c: Pick<Campaign, 'allocations' | 'bonus' | 'opposition'>
   return { s: agg(c.allocations, c.bonus), o: agg(c.opposition) };
 }
 
+/** soma colocações (lugar, candidato, votos) num mapa "UF|candidato" */
+export function addPlacements(base: Record<string, number>, ps: { place: string; nr: number; votes: number }[]): Record<string, number> {
+  const out = { ...base };
+  for (const p of ps) {
+    const k = `${ufOfPlace(p.place)}|${p.nr}`;
+    out[k] = (out[k] ?? 0) + p.votes;
+  }
+  return out;
+}
+
 export const sameSnap = (a: DaySnap | undefined, b: DaySnap) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
 export interface Frame {

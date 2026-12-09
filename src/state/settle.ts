@@ -33,16 +33,21 @@ export function runSettlement(a: {
   const feed: FeedItem[] = [];
   const opposition: Placement[] = [];
   const bonus: Placement[] = [];
+  // o mesmo, separado por dia: a retrospectiva mostra cada voto no dia em que ele aconteceu
+  const oppByDay: Record<string, Placement[]> = {};
+  const bonusByDay: Record<string, Placement[]> = {};
+  const addOpp = (day: string, p: Placement) => { opposition.push(p); (oppByDay[day] ??= []).push(p); };
+  const addBonus = (day: string, p: Placement) => { bonus.push(p); (bonusByDay[day] ??= []).push(p); };
   let id = 0;
   const push = (day: string, kind: FeedItem['kind'], x: Omit<FeedItem, 'id' | 'day' | 'kind'>) =>
     feed.push({ id: `${c.id}-${day}-${kind}-${id++}`, day, kind, ...x });
 
   // 1) metas não cumpridas
   const losses = c.penalty ? r.losses : [];
-  const lossVotes = losses.reduce((s, l) => s + l.votes, 0);
-  if (lossVotes > 0) {
-    const parts = splitInt(lossVotes, weights);
-    election.places.forEach((p, i) => parts[i] > 0 && opposition.push({ place: p.id, nr: rivalNr, votes: parts[i] }));
+  for (const l of losses) {
+    if (l.votes <= 0) continue;
+    const parts = splitInt(l.votes, weights);
+    election.places.forEach((p, i) => parts[i] > 0 && addOpp(l.day, { place: p.id, nr: rivalNr, votes: parts[i] }));
   }
   for (const l of losses) {
     push(l.day, 'perda', l.free
@@ -54,7 +59,7 @@ export function runSettlement(a: {
   const lastDay = r.settledThrough;
   if (c.reactive) {
     for (const k of counterAttack(c.snapshot, c.allocations, c.focusNr)) {
-      opposition.push({ place: k.place, nr: rivalNr, votes: k.votes });
+      addOpp(lastDay, { place: k.place, nr: rivalNr, votes: k.votes });
       const name = election.places.find((p) => p.id === k.place)?.name ?? k.place;
       push(lastDay, 'contra', { tone: 'ruim', title: `${rival} reagiu em ${name}`, text: `Você colocou ${fmt(k.delta)} votos ali e o adversário respondeu com ${fmt(k.votes)}.` });
     }
@@ -76,15 +81,15 @@ export function runSettlement(a: {
       if (!ev) continue;
       lastEventDay = d;
       push(d, 'evento', ev.feed);
-      ev.focus?.forEach((p) => bonus.push({ place: p.place, nr: c.focusNr, votes: p.votes }));
-      ev.rival?.forEach((p) => opposition.push({ place: p.place, nr: rivalNr, votes: p.votes }));
+      ev.focus?.forEach((p) => addBonus(d, { place: p.place, nr: c.focusNr, votes: p.votes }));
+      ev.rival?.forEach((p) => addOpp(d, { place: p.place, nr: rivalNr, votes: p.votes }));
       if (ev.boost) boost = ev.boost;
     }
   }
 
   return {
     losses, settledThrough: r.settledThrough, lastFreeDay: r.lastFreeDay,
-    opposition, bonus,
+    opposition, bonus, oppByDay, bonusByDay,
     feed: feed.sort((x, y) => y.day.localeCompare(x.day)), boost, snapshot: { ...c.allocations }, lastEventDay,
   };
 }

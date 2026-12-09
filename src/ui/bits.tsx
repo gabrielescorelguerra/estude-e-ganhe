@@ -92,7 +92,7 @@ export function ResultBars({
             <div className="res-bar" role="img" aria-label={`${c.name}: ${fmtInt(v)} votos`}>
               {o > 0 && <i style={{ width: `${total ? (o / total) * 100 : 0}%`, background: c.color }} />}
               {s > 0 && <i className="added" style={{ width: `${(s / total) * 100}%` }} />}
-              {q > 0 && <i className="opp" style={{ width: `${(q / total) * 100}%` }} />}
+              {q > 0 && <i className="added" style={{ width: `${(q / total) * 100}%` }} />}
             </div>
             <div className="res-num">
               {mode === 'oficial' && <><b><Count value={o} /></b> votos oficiais</>}
@@ -100,11 +100,11 @@ export function ResultBars({
                 <>
                   <b><Count value={v} /></b> votos
                   {s > 0 && <> · <span className="added-text"><b>+<Count value={s} /></b> seus</span></>}
-                  {q > 0 && <> · <span className="opp-text">+<Count value={q} /> oposição</span></>}
+                  {q > 0 && <> · <span className="added-text">+<Count value={q} /> oposição</span></>}
                 </>
               )}
               {mode === 'estudo' && (added > 0
-                ? <><b className="added-text">+<Count value={s} /></b> de estudo{q > 0 && <> · <span className="opp-text">+<Count value={q} /> oposição</span></>}</>
+                ? <><b className="added-text">+<Count value={s} /></b> de estudo{q > 0 && <> · <span className="added-text">+<Count value={q} /> oposição</span></>}</>
                 : <span className="faint">nenhum voto adicionado</span>)}
             </div>
           </div>

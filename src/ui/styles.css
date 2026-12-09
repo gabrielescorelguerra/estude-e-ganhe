@@ -430,3 +430,5 @@ input[type='range'] { width: 100%; accent-color: var(--ink); }
   .retro-controls { padding: 10px 14px calc(10px + var(--safe-b)); gap: 10px; }
   .retro-controls .btn { padding: 8px 12px; }
 }
+
+.bar.loss > i { background: var(--danger); }

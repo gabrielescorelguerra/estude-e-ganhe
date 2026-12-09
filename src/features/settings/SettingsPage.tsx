@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Election } from '../../core/types';
-import { STRATEGY_INFO, fmtDuration, fmtInt } from '../../core';
+import { STRATEGY_INFO, addDays, dayKey, fmtDuration, fmtInt } from '../../core';
 import { useStore, useUi, type Theme } from '../../state/store';
 import { isNative, requestNotificationPermission } from '../../platform/native';
 import { selectCampaign } from '../../state/store';
@@ -15,6 +15,12 @@ export function SettingsPage({ election }: { election: Election }) {
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const src = election.source;
+  /** ligar um desafio só vale daqui para frente: não apura os dias que já passaram */
+  const enableChallenge = (patch: Record<string, unknown>) => {
+    if (!c) return;
+    const idle = !c.penalty && !c.reactive && !c.eventsOn;
+    patchCampaign(c.id, { ...patch, ...(idle ? { settledThrough: addDays(dayKey(Date.now()), -1), snapshot: { ...c.allocations } } : {}) });
+  };
 
   const exportJson = () => {
     const data = { app: 'estude-e-ganhe', version: 1, exportedAt: new Date().toISOString(), sessions: st.sessions, campaigns: st.campaigns, activeCampaignId: st.activeCampaignId, dailyGoalMin: st.dailyGoalMin, labels: st.labels };
@@ -117,15 +123,15 @@ export function SettingsPage({ election }: { election: Election }) {
           </div>
           <div className="row">
             <div><b>Oposição ativa</b><span className="small muted">Meta não cumprida dá votos ao adversário.</span></div>
-            <label className="switch"><input type="checkbox" checked={c.penalty} disabled={c.mode === 'livre'} onChange={(e) => patchCampaign(c.id, { penalty: e.target.checked, settledThrough: c.settledThrough })} /><i /></label>
+            <label className="switch"><input type="checkbox" checked={c.penalty} disabled={c.mode === 'livre'} onChange={(e) => (e.target.checked ? enableChallenge({ penalty: true }) : patchCampaign(c.id, { penalty: false }))} /><i /></label>
           </div>
           <div className="row">
             <div><b>Adversário reage</b><span className="small muted">Responde onde você investe muitos votos.</span></div>
-            <label className="switch"><input type="checkbox" checked={c.reactive} disabled={c.mode === 'livre'} onChange={(e) => patchCampaign(c.id, { reactive: e.target.checked, snapshot: { ...c.allocations } })} /><i /></label>
+            <label className="switch"><input type="checkbox" checked={c.reactive} disabled={c.mode === 'livre'} onChange={(e) => (e.target.checked ? enableChallenge({ reactive: true, snapshot: { ...c.allocations } }) : patchCampaign(c.id, { reactive: false }))} /><i /></label>
           </div>
           <div className="row">
             <div><b>Eventos de campanha</b><span className="small muted">Debates, apoios, boatos e greves ao longo dos dias.</span></div>
-            <label className="switch"><input type="checkbox" checked={c.eventsOn} disabled={c.mode === 'livre'} onChange={(e) => patchCampaign(c.id, { eventsOn: e.target.checked })} /><i /></label>
+            <label className="switch"><input type="checkbox" checked={c.eventsOn} disabled={c.mode === 'livre'} onChange={(e) => (e.target.checked ? enableChallenge({ eventsOn: true }) : patchCampaign(c.id, { eventsOn: false }))} /><i /></label>
           </div>
           <div className="row">
             <div><b>Outra campanha</b><span className="small muted">Suas sessões e campanhas anteriores continuam salvas.</span></div>

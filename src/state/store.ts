@@ -6,6 +6,7 @@ import { DEFAULT_POMODORO, advance, newPomo, skipBreak as skipBreakCore, type Ph
 import { addDays, dayKey } from '../core/plan';
 import { elapsedSeconds, isRunning, pauseSegments, resumeSegments, votesFor } from '../core/timer';
 import { allocKey, allocatedTotal } from '../core/tally';
+import { addPlacements, snapOf } from '../core/timelapse';
 import type { Placement } from '../core/strategies';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -70,6 +71,8 @@ export interface Settlement {
   opposition: Placement[];
   /** votos extras para você (eventos) */
   bonus: Placement[];
+  oppByDay: Record<string, Placement[]>;
+  bonusByDay: Record<string, Placement[]>;
   feed: FeedItem[];
   boost: Campaign['boost'];
   snapshot: Record<string, number>;
@@ -187,8 +190,23 @@ export const useStore = create<Store>()(
               for (const p of ps) out[allocKey(p.place, p.nr)] = (out[allocKey(p.place, p.nr)] ?? 0) + p.votes;
               return out;
             };
+            // retrato de cada dia que teve mudança, para a retrospectiva mostrar tudo no dia certo
+            const history = { ...c.history };
+            const hdays = Object.keys(history).sort();
+            let o = snapOf({ allocations: {}, bonus: {}, opposition: c.opposition }).o;
+            const dayList = [...new Set([...Object.keys(s.oppByDay ?? {}), ...Object.keys(s.bonusByDay ?? {})])].sort();
+            for (const day of dayList) {
+              const prevKey = [...hdays].reverse().find((h) => h <= day);
+              let st = prevKey ? history[prevKey].s : snapOf(c).s;
+              o = addPlacements(o, s.oppByDay?.[day] ?? []);
+              st = addPlacements(st, s.bonusByDay?.[day] ?? []);
+              history[day] = { s: st, o: { ...o } };
+              hdays.push(day);
+              hdays.sort();
+            }
             return {
               ...c,
+              history,
               opposition: merge(c.opposition, s.opposition),
               bonus: merge(c.bonus, s.bonus),
               losses: [...s.losses, ...c.losses].slice(0, 200),

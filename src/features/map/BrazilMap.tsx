@@ -70,7 +70,7 @@ export function BrazilMap({ election, game }: Props) {
     }
     return out;
   }, [election, campaign]);
-  const maxStudy = useMemo(() => Math.max(1, ...Object.values(ufTally).map((x) => sum(x.study))), [ufTally]);
+  const maxStudy = useMemo(() => Math.max(1, ...Object.values(ufTally).map((x) => sum(x.study) + sum(x.opp))), [ufTally]);
 
   const munTally = useMemo(() => {
     const out: Record<string, { name: string; off: Tally; study: Tally; sim: Tally }> = {};
@@ -117,14 +117,15 @@ export function BrazilMap({ election, game }: Props) {
           <g style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`, transformOrigin: '0 0', transition: 'transform 0.55s cubic-bezier(.3,.7,.2,1)' }}>
             {ufPaths.map((u, i) => {
               const t = ufTally[u.id];
-              const pa = paint(mode === 'oficial' ? t.off : mode === 'estudo' ? t.study : t.sim, mode, election, maxStudy);
+              const shown = mode === 'oficial' ? t.off : mode === 'estudo' ? addTallies(t.study, t.opp) : t.sim;
+              const pa = paint(shown, mode, election, maxStudy);
               const isSel = selUf === u.id;
               const hide = isSel && munPaths.length > 0;
               return (
                 <path key={u.id} d={u.d} fill={pa.fill} fillOpacity={hide ? 0 : pa.opacity}
                   style={{ animationDelay: `${i * 14}ms` }} className={`uf reveal${isSel ? ' sel' : ''}${selUf && !isSel ? ' dim' : ''}`}
                   onClick={() => select(isSel ? null : u.id)}
-                  onMouseMove={(e) => move(e, [u.name, describe(mode === 'oficial' ? t.off : mode === 'estudo' ? t.study : t.sim)])}
+                  onMouseMove={(e) => move(e, [u.name, describe(shown)])}
                   onMouseLeave={() => setTip(null)} />
               );
             })}
@@ -182,7 +183,7 @@ function Legend({ election, game }: Props) {
   return (
     <div className="map-legend">
       {mode === 'estudo' ? (
-        <div className="legend-row"><span>Cor = candidato que mais recebeu seus votos · intensidade = quantidade</span></div>
+        <div className="legend-row"><span>Cor = quem mais recebeu votos adicionados (seus ou da oposição) · intensidade = quantidade</span></div>
       ) : (
         <>
           <div className="legend-row">

@@ -32,7 +32,9 @@ export function HomePage({ election }: { election: Election }) {
   const sk = streak(byDay, dailyGoalMin, today);
   const week = lastDays(byDay, today, 7);
   const weekMax = Math.max(goalS, ...week.map((d) => d.seconds), 1);
-  const pct = c.baseNeeded > 0 ? Math.min(100, Math.max(0, (1 - game.goal.needed / c.baseNeeded) * 100)) : 100;
+  const raw = c.baseNeeded > 0 ? 1 - game.goal.needed / c.baseNeeded : 1;
+  const pct = Math.min(100, Math.abs(Math.min(1, raw)) * 100);
+  const behind = raw < 0;
   const dayN = Math.max(1, Math.min(c.days, c.days - game.daysLeft + 1));
   const recent = sessions.slice(0, 4);
   const goalTitle =
@@ -61,7 +63,8 @@ export function HomePage({ election }: { election: Election }) {
           </div>
           <div className="hero-day num"><span>Dia</span><b>{dayN}</b><span>de {c.days}</span></div>
         </div>
-        <div className="bar study" aria-label={`Progresso ${Math.round(pct)}%`}><i style={{ width: `${pct}%` }} /></div>
+        <div className={`bar study${behind ? ' loss' : ''}`} aria-label={behind ? `Atrás do ponto de partida em ${Math.round(pct)}%` : `Progresso ${Math.round(pct)}%`}><i style={{ width: `${pct}%` }} /></div>
+        {behind && <p className="small opp-text">Você está atrás de onde começou: o adversário abriu {fmtCompact(game.goal.needed - c.baseNeeded)} votos a mais.</p>}
         <div className="hero-actions">
           <button className="btn lg" onClick={() => setTab('estudar')}>
             {active ? <>{running ? 'Continuar sessão' : 'Retomar sessão'} · <span className="num">{fmtClock(elapsedSeconds(active, now))}</span></> : <><IconPlay /> Começar a estudar</>}

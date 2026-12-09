@@ -110,9 +110,19 @@ export function StudyPage({ election }: { election: Election }) {
               </h2>
               <button className="link small" onClick={() => openCampaign('replanejar')}>Replanejar</button>
             </div>
-            <div className="bar study" aria-hidden>
-              <i style={{ width: `${Math.min(100, Math.max(0, c.baseNeeded > 0 ? (1 - game.goal.needed / c.baseNeeded) * 100 : 100))}%` }} />
-            </div>
+            {(() => {
+              const raw = c.baseNeeded > 0 ? 1 - game.goal.needed / c.baseNeeded : 1;
+              return (
+                <>
+                  <div className={`bar study${raw < 0 ? ' loss' : ''}`} aria-hidden>
+                    <i style={{ width: `${Math.min(100, Math.abs(Math.min(1, raw)) * 100)}%` }} />
+                  </div>
+                  {raw < 0 && (
+                    <p className="small opp-text">Você está atrás de onde começou: o adversário abriu {fmtCompact(game.goal.needed - c.baseNeeded)} votos a mais desde o início da campanha.</p>
+                  )}
+                </>
+              );
+            })()}
             <div className="small muted" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <Avatar c={focus} /> <span>{focus.name} contra {rival.name}.</span>
               {game.goal.reached
