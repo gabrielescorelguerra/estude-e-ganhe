@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { ActiveSession, Campaign, DaySnap, FeedItem, Loss, Session, StrategyConfig } from '../core/types';
 import { effectiveRate } from '../core/events';
+import type { Bed, Music } from '../audio/ambient';
 import { DEFAULT_POMODORO, advance, newPomo, skipBreak as skipBreakCore, type PhaseEvent, type PomodoroConfig } from '../core/pomodoro';
 import { addDays, dayKey } from '../core/plan';
 import { elapsedSeconds, isRunning, pauseSegments, resumeSegments, votesFor } from '../core/timer';
@@ -44,10 +45,12 @@ export interface ZenConfig {
   textColor: string | null;
   dim: number;
   blur: number;
+  sound: { on: boolean; music: Music; bed: Bed; musicVol: number; bedVol: number; onlyFocus: boolean };
 }
 export const DEFAULT_ZEN: ZenConfig = {
   show: { label: true, votes: true, goal: true, candidate: false, phase: true, time: false, controls: false },
   font: 'sans', weight: 300, size: 100, seconds: true, bg: 'tema', bgColor: '#1d2a2f', textColor: null, dim: 35, blur: 0,
+  sound: { on: true, music: 'pad', bed: 'nenhum', musicVol: 50, bedVol: 40, onlyFocus: true },
 };
 
 export interface RemindersConfig { daily: boolean; time: string; risk: boolean; riskTime: string }
@@ -276,7 +279,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'estude-e-ganhe/v1',
-      version: 7,
+      version: 8,
       migrate: (persisted) => {
         const st = persisted as PersistedState;
         const today = dayKey(Date.now());
@@ -289,7 +292,7 @@ export const useStore = create<Store>()(
           status: (c.status as string) === 'expirada' ? 'derrota' : c.status,
         }));
         st.badges = st.badges ?? {};
-        st.zen = { ...DEFAULT_ZEN, ...(st.zen ?? {}), show: { ...DEFAULT_ZEN.show, ...(st.zen?.show ?? {}) } };
+        st.zen = { ...DEFAULT_ZEN, ...(st.zen ?? {}), show: { ...DEFAULT_ZEN.show, ...(st.zen?.show ?? {}) }, sound: { ...DEFAULT_ZEN.sound, ...(st.zen?.sound ?? {}) } };
         st.goals = st.goals ?? [];
         st.goalChecks = st.goalChecks ?? {};
         st.campaigns = st.campaigns.map((c) => ({ ...c, goalLog: c.goalLog ?? {}, goalsSettledWeek: c.goalsSettledWeek ?? addDays(thisWeek(), -7) }));

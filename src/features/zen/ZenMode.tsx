@@ -8,6 +8,7 @@ import { useNow } from '../timer/useNow';
 import { unlockAudio } from '../../ui/sound';
 import { Avatar } from '../../ui/bits';
 import { clearBg, fileToBg, loadBg } from './bgImage';
+import { clearUserAudio, engine, loadUserAudio, saveUserAudio, type Bed, type Music } from '../../audio/ambient';
 
 const FONTS: Record<ZenConfig['font'], { family: string; label: string; scale: number }> = {
   sans: { family: "'Geist Variable', system-ui, sans-serif", label: 'Sem serifa', scale: 1 },
@@ -43,6 +44,8 @@ export function ZenMode({ election, game }: { election: Election; game: Game }) 
   const [awake, setAwake] = useState(true);
   const [bg, setBg] = useState<string | null>(() => loadBg());
   const [bgError, setBgError] = useState(false);
+  const [audioName, setAudioName] = useState<string | null>(null);
+  const audioFile = useRef<HTMLInputElement>(null);
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const file = useRef<HTMLInputElement>(null);
 
@@ -65,6 +68,27 @@ export function ZenMode({ election, game }: { election: Election; game: Game }) 
   const c = game.campaign;
   const focus = election.candidates[c.focusNr];
   const running = !!active && isRunning(active);
+  const snd = zen.sound;
+
+  // som: toca durante o foco (ou sempre, se preferir); some com fade na pausa
+  useEffect(() => {
+    engine.unlock();
+    void loadUserAudio().then((a) => { if (a) { engine.setFile(a.blob); setAudioName(a.name); } });
+    return () => engine.dispose();
+  }, []);
+  const inBreakNow = !!active?.pomo && active.pomo.phase === 'pausa';
+  const wantSound = snd.on && snd.music + snd.bed !== 'nenhumanenhum' && (snd.onlyFocus ? running && !inBreakNow : true);
+  useEffect(() => {
+    engine.configure({ music: snd.music, bed: snd.bed, musicVol: snd.musicVol, bedVol: snd.bedVol });
+    engine.setActive(wantSound);
+  }, [snd.music, snd.bed, snd.musicVol, snd.bedVol, wantSound]);
+  const pickAudio = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fl = e.target.files?.[0];
+    if (!fl) return;
+    if (await saveUserAudio(fl)) { engine.setFile(fl); setAudioName(fl.name); setSound({ music: 'arquivo' }); }
+    if (audioFile.current) audioFile.current.value = '';
+  };
+  const setSound = (p: Partial<ZenConfig['sound']>) => setZen((z) => ({ ...z, sound: { ...z.sound, ...p } }));
   const secs = active ? elapsedSeconds(active, now) : 0;
   const view = active ? pomoView(active, pomodoro, now) : null;
   const inBreak = !!view && view.phase !== 'foco';
@@ -120,7 +144,7 @@ export function ZenMode({ election, game }: { election: Election; game: Game }) 
   );
 
   return (
-    <motion.div className={`zen${panel ? ' with-panel' : ''}`} style={style} onPointerMove={wake} onPointerDown={wake} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
+    <motion.div className={`zen${panel ? ' with-panel' : ''}`} style={style} onPointerMove={wake} onPointerDown={() => { wake(); engine.unlock(); }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}
       role="dialog" aria-modal="true" aria-label="Modo limpo">
       {zen.bg === 'imagem' && bg && (
         <>
@@ -132,6 +156,9 @@ export function ZenMode({ election, game }: { election: Election; game: Game }) 
       <header className={`zen-top${showControls ? '' : ' hide'}`}>
         <span className="zen-small">{zen.show.time ? new Date(now).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
         <div className="zen-icons">
+          <button className="zen-ic" onClick={() => { engine.unlock(); setSound({ on: !snd.on }); }} aria-label={snd.on ? 'Desligar o som' : 'Ligar o som'} aria-pressed={snd.on} title={snd.on ? 'Som ligado' : 'Som desligado'}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />{snd.on ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="m16 9.5 4 5M20 9.5l-4 5" />}</svg>
+          </button>
           <button className="zen-ic" onClick={() => document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.().catch(() => {})} aria-label="Tela cheia" title="Tela cheia">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
           </button>
@@ -191,6 +218,37 @@ export function ZenMode({ election, game }: { election: Election; game: Game }) 
             {tog('candidate', 'Seu candidato')}
             {tog('time', 'Hora do dia')}
             {tog('controls', 'Botões sempre visíveis')}
+          </section>
+
+          <section className="zp-sec">
+            <span className="lbl">Som</span>
+            <label className="toggle-row"><span><b>Música e sons</b><span className="small muted">Gerados no aparelho, sem internet.</span></span>
+              <span className="switch"><input type="checkbox" checked={snd.on} onChange={(e) => { engine.unlock(); setSound({ on: e.target.checked }); }} /><i /></span></label>
+            <label className="toggle-row"><span><b>Só durante o foco</b><span className="small muted">Some com suavidade ao pausar ou no intervalo.</span></span>
+              <span className="switch"><input type="checkbox" checked={snd.onlyFocus} onChange={(e) => setSound({ onlyFocus: e.target.checked })} /><i /></span></label>
+            <span className="small muted">Música</span>
+            <div className="seg" role="group" aria-label="Música" style={{ flexWrap: 'wrap' }}>
+              {([['pad', 'Pad suave'], ['padsinos', 'Pad e sinos'], ['sinos', 'Sinos'], ['arquivo', 'Meu áudio'], ['nenhuma', 'Nenhuma']] as [Music, string][]).map(([k, l]) => (
+                <button key={k} aria-pressed={snd.music === k} onClick={() => { engine.unlock(); setSound({ music: k }); }}>{l}</button>
+              ))}
+            </div>
+            {snd.music === 'arquivo' && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button className="btn ghost small" onClick={() => audioFile.current?.click()}>{audioName ? 'Trocar áudio' : 'Escolher áudio'}</button>
+                {audioName && <><span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}>{audioName}</span><button className="link small" onClick={async () => { await clearUserAudio(); engine.setFile(null); setAudioName(null); }}>remover</button></>}
+                <input ref={audioFile} type="file" accept="audio/*" hidden onChange={pickAudio} />
+              </div>
+            )}
+            <div className="slider-row"><div className="top"><span className="small">Volume da música</span><b className="num small">{snd.musicVol}%</b></div>
+              <input type="range" min={0} max={100} value={snd.musicVol} onChange={(e) => setSound({ musicVol: +e.target.value })} aria-label="Volume da música" /></div>
+            <span className="small muted">Ambiente</span>
+            <div className="seg" role="group" aria-label="Ambiente" style={{ flexWrap: 'wrap' }}>
+              {([['nenhum', 'Nenhum'], ['chuva', 'Chuva'], ['ondas', 'Ondas'], ['vento', 'Vento'], ['marrom', 'Ruído marrom']] as [Bed, string][]).map(([k, l]) => (
+                <button key={k} aria-pressed={snd.bed === k} onClick={() => { engine.unlock(); setSound({ bed: k }); }}>{l}</button>
+              ))}
+            </div>
+            <div className="slider-row"><div className="top"><span className="small">Volume do ambiente</span><b className="num small">{snd.bedVol}%</b></div>
+              <input type="range" min={0} max={100} value={snd.bedVol} onChange={(e) => setSound({ bedVol: +e.target.value })} aria-label="Volume do ambiente" /></div>
           </section>
 
           <section className="zp-sec">
