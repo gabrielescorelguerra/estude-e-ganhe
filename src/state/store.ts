@@ -28,7 +28,27 @@ export interface PersistedState {
   pomodoro: PomodoroConfig;
   reminders: RemindersConfig;
   prefs: Prefs;
+  zen: ZenConfig;
 }
+
+export interface ZenConfig {
+  show: { label: boolean; votes: boolean; goal: boolean; candidate: boolean; phase: boolean; time: boolean; controls: boolean };
+  font: 'sans' | 'mono' | 'serif';
+  weight: number;
+  /** tamanho do relógio, em % */
+  size: number;
+  seconds: boolean;
+  bg: 'tema' | 'claro' | 'escuro' | 'preto' | 'cor' | 'imagem';
+  bgColor: string;
+  /** null = automático conforme o fundo */
+  textColor: string | null;
+  dim: number;
+  blur: number;
+}
+export const DEFAULT_ZEN: ZenConfig = {
+  show: { label: true, votes: true, goal: true, candidate: false, phase: true, time: false, controls: false },
+  font: 'sans', weight: 300, size: 100, seconds: true, bg: 'tema', bgColor: '#1d2a2f', textColor: null, dim: 35, blur: 0,
+};
 
 export interface RemindersConfig { daily: boolean; time: string; risk: boolean; riskTime: string }
 export interface Prefs { keepAwake: boolean; sound: boolean; /** notificação fixa durante a sessão (Android) */ foreground: boolean }
@@ -62,6 +82,7 @@ interface Actions {
   setPomodoro: (p: Partial<PomodoroConfig>) => void;
   setReminders: (p: Partial<RemindersConfig>) => void;
   setPrefs: (p: Partial<Prefs>) => void;
+  setZen: (p: Partial<ZenConfig> | ((z: ZenConfig) => ZenConfig)) => void;
   /** aplica trocas de fase do Pomodoro; devolve o que aconteceu */
   tick: (now: number) => PhaseEvent[];
   skipBreak: () => void;
@@ -107,6 +128,7 @@ export const useStore = create<Store>()(
       pomodoro: DEFAULT_POMODORO,
       reminders: DEFAULT_REMINDERS,
       prefs: DEFAULT_PREFS,
+      zen: DEFAULT_ZEN,
 
       start: (label) => {
         if (get().active) return;
@@ -144,6 +166,7 @@ export const useStore = create<Store>()(
       setPomodoro: (p) => set({ pomodoro: { ...get().pomodoro, ...p } }),
       setReminders: (p) => set({ reminders: { ...get().reminders, ...p } }),
       setPrefs: (p) => set({ prefs: { ...get().prefs, ...p } }),
+      setZen: (p) => set({ zen: typeof p === 'function' ? p(get().zen) : { ...get().zen, ...p } }),
       setLabel: (label) => {
         const a = get().active;
         if (a) set({ active: { ...a, label } });
@@ -253,7 +276,7 @@ export const useStore = create<Store>()(
     }),
     {
       name: 'estude-e-ganhe/v1',
-      version: 6,
+      version: 7,
       migrate: (persisted) => {
         const st = persisted as PersistedState;
         const today = dayKey(Date.now());
@@ -266,6 +289,7 @@ export const useStore = create<Store>()(
           status: (c.status as string) === 'expirada' ? 'derrota' : c.status,
         }));
         st.badges = st.badges ?? {};
+        st.zen = { ...DEFAULT_ZEN, ...(st.zen ?? {}), show: { ...DEFAULT_ZEN.show, ...(st.zen?.show ?? {}) } };
         st.goals = st.goals ?? [];
         st.goalChecks = st.goalChecks ?? {};
         st.campaigns = st.campaigns.map((c) => ({ ...c, goalLog: c.goalLog ?? {}, goalsSettledWeek: c.goalsSettledWeek ?? addDays(thisWeek(), -7) }));
@@ -279,7 +303,7 @@ export const useStore = create<Store>()(
         goals: s.goals, goalChecks: s.goalChecks,
         sessions: s.sessions, active: s.active, campaigns: s.campaigns,
         activeCampaignId: s.activeCampaignId, dailyGoalMin: s.dailyGoalMin, labels: s.labels, theme: s.theme, badges: s.badges,
-        pomodoro: s.pomodoro, reminders: s.reminders, prefs: s.prefs,
+        pomodoro: s.pomodoro, reminders: s.reminders, prefs: s.prefs, zen: s.zen,
       }),
     },
   ),
@@ -305,6 +329,8 @@ interface UiState {
   select: (uf: string | null, mun?: string | null) => void;
   mode: MapMode;
   setMode: (m: MapMode) => void;
+  zenOpen: boolean;
+  setZenOpen: (o: boolean) => void;
   campaignModal: null | 'novo' | 'replanejar' | 'avancar' | 'estrategia' | 'vitoria' | 'derrota' | 'retro';
   openCampaign: (m: UiState['campaignModal']) => void;
   summary: Session | null;
@@ -324,6 +350,8 @@ export const useUi = create<UiState>((set) => ({
   select: (uf, mun = null) => set({ uf, mun }),
   mode: 'simulado',
   setMode: (mode) => set({ mode }),
+  zenOpen: false,
+  setZenOpen: (zenOpen) => set({ zenOpen }),
   campaignModal: null,
   openCampaign: (campaignModal) => set({ campaignModal }),
   summary: null,

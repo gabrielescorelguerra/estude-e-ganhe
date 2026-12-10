@@ -11,7 +11,7 @@ export function SettingsPage({ election }: { election: Election }) {
   const st = useStore();
   const { dailyGoalMin, setDailyGoal, theme, setTheme, patchCampaign, importAll, resetAll, pomodoro, setPomodoro, reminders, setReminders, prefs, setPrefs } = st;
   const c = selectCampaign(st);
-  const { openCampaign } = useUi();
+  const { openCampaign, setZenOpen } = useUi();
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const src = election.source;
@@ -58,6 +58,14 @@ export function SettingsPage({ election }: { election: Election }) {
         <div className="row col">
           <div className="row-top"><div><b>Meta diária</b><span className="small muted">Base da sequência de dias e das campanhas novas.</span></div><b className="num">{fmtDuration(dailyGoalMin * 60)}</b></div>
           <input type="range" min={15} max={360} step={5} value={dailyGoalMin} onChange={(e) => setDailyGoal(+e.target.value)} aria-label="Meta diária em minutos" />
+        </div>
+      </section>
+
+      <section className="card setting-group">
+        <h3>Modo limpo</h3>
+        <div className="row">
+          <div><b>Só o relógio</b><span className="small muted">Uma tela minimalista para estudar sem distrações. Você escolhe o que aparece, a fonte, as cores e uma imagem de fundo.</span></div>
+          <button className="btn ghost small" onClick={() => setZenOpen(true)}>Abrir</button>
         </div>
       </section>
 

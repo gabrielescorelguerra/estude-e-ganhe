@@ -445,3 +445,45 @@ input[type='range'] { width: 100%; accent-color: var(--ink); }
 .check.auto { border-style: dashed; pointer-events: none; }
 .check.auto.on { border-style: solid; }
 button.check:active { transform: scale(0.88); }
+
+/* ============ modo limpo ============ */
+.zen { position: fixed; inset: 0; z-index: 35; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; padding: var(--safe-t) 0 var(--safe-b); }
+.zen-img { position: absolute; inset: -30px; background-size: cover; background-position: center; }
+.zen-dim { position: absolute; inset: 0; }
+.zen > header, .zen > main, .zen > footer { position: relative; z-index: 1; }
+.zen-top { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; transition: opacity 0.4s; }
+.zen-bottom { display: flex; justify-content: center; gap: 12px; padding: 20px 20px 28px; transition: opacity 0.4s; }
+.zen-top.hide, .zen-bottom.hide { opacity: 0; pointer-events: none; }
+.zen-small { font-size: 14px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.zen-icons { display: flex; gap: 6px; }
+.zen-ic { background: none; border: 0; color: var(--zt); opacity: 0.7; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; transition: opacity 0.15s, background 0.15s; }
+.zen-ic:hover { opacity: 1; background: color-mix(in srgb, var(--zt) 12%, transparent); }
+.zen-center { display: grid; place-content: center; justify-items: center; gap: clamp(8px, 2vh, 20px); text-align: center; padding: 0 20px; min-height: 0; }
+.zen-clock { line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; transition: opacity 0.4s; white-space: nowrap; }
+.zen-unit { font-size: 0.28em; letter-spacing: 0; opacity: 0.6; }
+.zen-caps { font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; margin: 0; }
+.zen-label { font-size: clamp(18px, 3.2vw, 30px); margin: 0; opacity: 0.9; }
+.zen-who { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; opacity: 0.85; margin: 0; }
+.zen-votes { font-size: clamp(16px, 2.6vw, 24px); font-weight: 550; letter-spacing: -0.01em; margin: 0; }
+.zen-goal { width: min(320px, 70vw); height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--zt) 18%, transparent); overflow: hidden; }
+.zen-goal i { display: block; height: 100%; border-radius: 3px; opacity: 0.85; transition: width 0.5s; }
+.zen-btn { background: color-mix(in srgb, var(--zt) 10%, transparent); color: var(--zt); border: 1px solid color-mix(in srgb, var(--zt) 25%, transparent); border-radius: 99px; padding: 11px 26px; font-size: 15px; font-weight: 500; backdrop-filter: blur(6px); transition: transform 0.12s, background 0.15s; }
+.zen-btn:hover { background: color-mix(in srgb, var(--zt) 18%, transparent); }
+.zen-btn:active { transform: scale(0.95); }
+.zen-btn.solid { background: var(--zt); color: color-mix(in srgb, var(--zt) 8%, black); }
+.zen-panel { position: absolute; z-index: 3; top: 60px; right: 16px; bottom: 16px; width: min(340px, calc(100% - 32px)); overflow: auto; background: var(--surface); color: var(--ink); font-family: var(--sans); border: 1px solid var(--rule); border-radius: 18px; box-shadow: var(--sh-3); padding: 18px 18px 20px; display: grid; gap: 18px; align-content: start; text-align: left; }
+.zp-head { display: flex; justify-content: space-between; align-items: baseline; }
+.zp-sec { display: grid; gap: 8px; }
+.zp-sec .toggle-row { border-top: 0; padding: 6px 0; }
+.row-inline { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.row-inline input[type='color'] { width: 38px; height: 28px; padding: 0; border: 1px solid var(--rule-strong); border-radius: 8px; background: none; }
+@media (max-width: 860px) {
+  .zen-panel { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 68%; }
+}
+
+.zen-center { transition: padding 0.3s; }
+@media (min-width: 861px) { .zen.with-panel .zen-center { padding-right: 372px; } }
+@media (max-width: 860px) {
+  .zen.with-panel .zen-center { padding-bottom: 54%; }
+  .zen.with-panel .zen-panel { max-height: 52%; }
+}

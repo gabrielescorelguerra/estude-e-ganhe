@@ -60,23 +60,23 @@ const spread = (c: EventCtx, r: () => number, n: number, total: number) => {
 
 export const GOOD: Record<string, Maker> = {
   debate: (c) => ({
-    feed: { tone: 'bom', title: 'Debate na TV', text: `${c.focusName} foi bem no debate. Hoje cada minuto de estudo vale o dobro.` },
+    feed: { tone: 'bom', title: 'Debate na TV', text: 'Seu candidato foi bem no debate. Hoje cada minuto de estudo vale o dobro.' },
     boost: { mult: 2, until: c.today, label: 'Debate na TV' },
   }),
   apoio: (c, r) => {
     const { ps, list } = spread(c, r, 1, Math.round(dayVotes(c) * 0.6));
-    return { feed: { tone: 'bom', title: 'Apoio de uma liderança local', text: `${c.focusName} ganhou ${list[0].votes.toLocaleString('pt-BR')} votos em ${names(ps)}.` }, focus: list };
+    return { feed: { tone: 'bom', title: 'Apoio de uma liderança local', text: `Seu candidato ganhou ${list[0].votes.toLocaleString('pt-BR')} votos em ${names(ps)}.` }, focus: list };
   },
   escandalo: (c, r) => {
     const { ps, list } = spread(c, r, 3, Math.round(dayVotes(c) * 0.8));
-    return { feed: { tone: 'bom', title: `Escândalo atinge ${c.rivalName}`, text: `${c.focusName} ganhou votos em ${names(ps)}.` }, focus: list };
+    return { feed: { tone: 'bom', title: 'Escândalo atinge o adversário', text: `Seu candidato ganhou votos em ${names(ps)}.` }, focus: list };
   },
 };
 
 export const BAD: Record<string, Maker> = {
   fake: (c, r) => {
     const { ps, list } = spread(c, r, 2, Math.round(dayVotes(c) * 0.5));
-    return { feed: { tone: 'ruim', title: `Boato contra ${c.focusName}`, text: `${c.rivalName} ganhou votos em ${names(ps)}.` }, rival: list };
+    return { feed: { tone: 'ruim', title: 'Boato contra o seu candidato', text: `O adversário ganhou votos em ${names(ps)}.` }, rival: list };
   },
   greve: (c) => ({
     feed: { tone: 'ruim', title: 'Greve de transporte', text: 'Ficou difícil estudar: hoje e amanhã os votos por minuto caem pela metade.' },
@@ -84,7 +84,7 @@ export const BAD: Record<string, Maker> = {
   }),
   pesquisa: (c, r) => {
     const { ps, list } = spread(c, r, 3, Math.round(dayVotes(c) * 0.6));
-    return { feed: { tone: 'ruim', title: 'Pesquisa desfavorável', text: `${c.rivalName} cresceu em ${names(ps)}.` }, rival: list };
+    return { feed: { tone: 'ruim', title: 'Pesquisa desfavorável', text: `O adversário cresceu em ${names(ps)}.` }, rival: list };
   },
 };
 

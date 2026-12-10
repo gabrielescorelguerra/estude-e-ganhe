@@ -30,3 +30,9 @@ npm run build    # produção em dist/
 
 ## Android
 O mesmo código vira APK com Capacitor: `npm run cap:sync` e depois abra `android/` no Android Studio, ou deixe o GitHub Actions gerar. Cada push publica o APK na release `apk-latest`.
+
+## Site (GitHub Pages)
+O workflow `pages.yml` publica o app como site estático a cada push na branch padrão. Para ligar: **Settings → Pages → Source: GitHub Actions**. O endereço fica `https://<usuario>.github.io/estude-e-ganhe/`. O app instala como PWA e funciona offline depois da primeira visita.
+
+## Modo limpo
+Em **Estudar → Modo limpo**: tela só com o relógio. Dá para escolher o que aparece (matéria, votos, meta, fase do Pomodoro, candidato, hora), a fonte e a espessura, o tamanho, cores e uma imagem de fundo do próprio aparelho.

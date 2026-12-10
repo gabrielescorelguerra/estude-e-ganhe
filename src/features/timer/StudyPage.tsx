@@ -12,7 +12,7 @@ import { unlockAudio } from '../../ui/sound';
 export function StudyPage({ election }: { election: Election }) {
   const game = useGame(election);
   const { active, start, pause, resume, finish, discard, setLabel, labels, sessions, dailyGoalMin, pomodoro, setPomodoro, skipBreak } = useStore();
-  const { openCampaign, setSummary, setTab } = useUi();
+  const { openCampaign, setSummary, setTab, setZenOpen } = useUi();
   const running = !!active && isRunning(active);
   const now = useNow(!!active);
   const [draft, setDraft] = useState('');
@@ -81,6 +81,7 @@ export function StudyPage({ election }: { election: Election }) {
           {active && !inBreak && !running && <button className="btn" onClick={resume}>Retomar</button>}
           {active && <button className="btn study" onClick={onFinish}>Finalizar</button>}
         </div>
+        <button className="link small" onClick={() => setZenOpen(true)}>Modo limpo (só o relógio)</button>
         {active && (
           <button className="link small" onClick={() => confirm('Descartar esta sessão sem contabilizar votos?') && discard()}>
             Descartar sessão

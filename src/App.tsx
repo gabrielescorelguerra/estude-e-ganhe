@@ -9,6 +9,7 @@ import { runGoals } from './state/goalsRun';
 import { pomoView } from './core';
 import { Toasts } from './ui/Toasts';
 import { Retrospective } from './features/retro/Retrospective';
+import { ZenMode } from './features/zen/ZenMode';
 import { snapOf, sameSnap } from './core';
 import { chime } from './ui/sound';
 import { onServiceButton, setKeepAwake, syncPhaseAlarm, syncReminders, syncSessionService } from './platform/native';
@@ -50,7 +51,7 @@ export default function App() {
 }
 
 function Shell({ election }: { election: Election }) {
-  const { tab, setTab, campaignModal, openCampaign } = useUi();
+  const { tab, setTab, campaignModal, openCampaign, zenOpen } = useUi();
   const game = useGame(election);
   const theme = useStore((s) => s.theme);
   useEffect(() => {
@@ -280,6 +281,7 @@ function Shell({ election }: { election: Election }) {
       {campaignModal === 'vitoria' && game && <VictoryModal election={election} game={game} />}
       {campaignModal === 'derrota' && game && <DefeatModal election={election} game={game} />}
       {campaignModal === 'retro' && game && <Retrospective election={election} game={game} />}
+      {zenOpen && game && <ZenMode election={election} game={game} />}
       <SummaryModal election={election} game={game} />
     </div>
   );
