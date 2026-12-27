@@ -1,5 +1,6 @@
 /* Campanha de exemplo jogável: votos oficiais do TSE (2º turno de 2014) + votos de estudo fictícios. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { som, somLigado } from './som';
 import { geoMercator, geoPath, geoCentroid } from 'd3-geo';
 import { feature } from 'topojson-client';
 import type { NomeIcone } from '@geg-labs/core';
@@ -29,7 +30,9 @@ export const DIAS = [95, 100, 60, 90, 0, 120, 90, 92, 100, 90, 45].map((min, i) 
 
 const MEUS0: Record<string, number> = { AP: 92000, TO: 148000, MG: 500000, RJ: 406600 };
 const DELES0: Record<string, number> = { MG: 22803, BA: 31000, CE: 20000, RJ: 14747 };
-export const VISITADOS = ['AP', 'TO', 'RJ', 'MG'];
+export const VIRADOS0 = ['AP', 'TO'];
+const ROTEIRO0 = ['MG', 'RJ', 'AL'];
+export const NORDESTE = ['AL', 'SE', 'PB', 'RN', 'PI', 'PE', 'CE', 'BA', 'MA'];
 
 const ARTIGO: Record<string, string> = { MG: 'Minas Gerais', RJ: 'o Rio de Janeiro', AM: 'o Amazonas', PA: 'o Pará', SE: 'Sergipe', AL: 'Alagoas', AP: 'o Amapá', TO: 'o Tocantins', PB: 'a Paraíba', RN: 'o Rio Grande do Norte', BA: 'a Bahia', CE: 'o Ceará', PE: 'Pernambuco', PI: 'o Piauí', MA: 'o Maranhão' };
 export const comArtigo = (uf: string) => ARTIGO[uf] ?? LUGARES.find((l) => l.id === uf)?.nome ?? uf;
@@ -56,28 +59,39 @@ const situar = (meus: Votos, deles: Votos): Situacao[] => LUGARES.map((l) => {
   return { id: l.id, nome: l.nome, uf: l.uf, euOf: l.eu, rivalOf: l.rival, meus: m, deles: d, falta: Math.max(0, b - a + 1), pct: a / (a + b), virou: l.eu <= l.rival && a > b };
 });
 
-/** Os votos vão para o alvo até virar; o que sobra segue para o próximo estado mais perto de virar. */
-export function repartir(votos: number, alvo: string, meus: Votos, deles: Votos): { uf: string; votos: number }[] {
-  const s = situar(meus, deles), fila = [alvo, ...proximos(s).map((x) => x.id).filter((x) => x !== alvo)];
+/** Os votos seguem o roteiro: enchem a parada atual até virar e o que sobra vai para a próxima. */
+export function repartir(votos: number, roteiro: string[], meus: Votos, deles: Votos): { uf: string; votos: number }[] {
+  const s = situar(meus, deles), fila = [...roteiro, ...proximos(s).map((x) => x.id).filter((x) => !roteiro.includes(x))];
   const out: { uf: string; votos: number }[] = [];
   let r = votos;
   for (const uf of fila) {
     if (r <= 0) break;
     const falta = s.find((x) => x.id === uf)!.falta;
-    const v = falta > 0 ? Math.min(r, falta) : r;
+    if (!falta) continue;
+    const v = Math.min(r, falta);
     out.push({ uf, votos: v }); r -= v;
   }
   return out;
 }
 export const proximos = (s: Situacao[]) => s.filter((x) => x.uf && x.falta > 0).sort((a, b) => a.falta - b.falta);
 
-export interface Sessao { mat: Materia; seg: number; desde: number | null }
+export type Ritmo = 'livre' | '25' | '50';
+export const RITMOS: Record<Ritmo, { nome: string; foco: number; pausa: number; longa: number }> = { livre: { nome: 'Sem pausas', foco: 0, pausa: 0, longa: 0 }, 25: { nome: 'Pomodoro 25/5', foco: 25, pausa: 5, longa: 15 }, 50: { nome: 'Pomodoro 50/10', foco: 50, pausa: 10, longa: 20 } };
+/** `seg` só conta foco. No Pomodoro, `pausa` é a hora em que a pausa atual começou. */
+export interface Sessao { mat: Materia; seg: number; desde: number | null; ritmo: Ritmo; blocos: number; pausa: number | null }
 export interface Fim { mat: Materia; min: number }
 
 export function useJogo() {
   const [meus, setMeus] = useState<Votos>(MEUS0);
   const [hojeMin, setHojeMin] = useState(0);
-  const [alvo, setAlvo] = useState('MG');
+  const [roteiro, setRoteiro] = useState<string[]>(ROTEIRO0);
+  const [virados, setVirados] = useState<string[]>(VIRADOS0);
+  const [ritmo, setRitmo] = useState<Ritmo>('25');
+  const [zenAuto, setZenAuto] = useState(false);
+  const [sons, setSons] = useState(somLigado.v);
+  const alvo = roteiro[0];
+  /** Trocar o alvo é pôr o estado na frente da fila. */
+  const setAlvo = (uf: string) => setRoteiro((r) => [uf, ...r.filter((x) => x !== uf)]);
   const [feitos, setFeitos] = useState<Record<string, number>>({});
   // Recuperar: 45 min além da meta de hoje devolvem os 29.250 votos perdidos ontem (na Bahia).
   const deles = useMemo(() => (hojeMin >= META + 45 ? { ...DELES0, BA: DELES0.BA - 29250 } : DELES0), [hojeMin]);
@@ -92,10 +106,20 @@ export function useJogo() {
   ]);
   const [, bater] = useState(0);
   const rodando = !!sessao?.desde;
-  useEffect(() => { if (!rodando) return; const i = setInterval(() => bater((x) => x + 1), 250); return () => clearInterval(i); }, [rodando]);
+  useEffect(() => { if (!rodando && !sessao?.pausa) return; const i = setInterval(() => bater((x) => x + 1), 250); return () => clearInterval(i); }, [rodando, sessao?.pausa]);
   const seg = sessao ? sessao.seg + (sessao.desde ? (Date.now() - sessao.desde) / 1000 : 0) : 0;
+  const R = RITMOS[sessao?.ritmo ?? 'livre'], fimBloco = sessao && R.foco ? (sessao.blocos + 1) * R.foco * 60 : Infinity;
+  const descanso = sessao?.pausa ? Math.max(0, (sessao.blocos % 4 ? R.pausa : R.longa) * 60 - (Date.now() - sessao.pausa) / 1000) : 0;
+  // Trocas de fase do Pomodoro: o tempo de pausa nunca vira voto.
+  useEffect(() => {
+    if (!sessao) return;
+    if (sessao.pausa ? descanso <= 0 : seg >= fimBloco) {
+      som.fase();
+      setSessao(sessao.pausa ? { ...sessao, pausa: null, desde: Date.now() } : { ...sessao, seg: fimBloco, desde: null, blocos: sessao.blocos + 1, pausa: Date.now() });
+    }
+  });
   const votos = Math.floor((fim ? fim.min : seg / 60) * TAXA);
-  const partes = useMemo(() => (votos > 0 ? repartir(votos, alvo, meus, deles) : []), [votos, alvo, meus, deles]);
+  const partes = useMemo(() => (votos > 0 ? repartir(votos, roteiro, meus, deles) : []), [votos, roteiro, meus, deles]);
   const agora = useMemo(() => { const m = { ...meus }; for (const p of partes) m[p.uf] = (m[p.uf] ?? 0) + p.votos; return m; }, [meus, partes]);
   const estados = useMemo(() => situar(agora, deles), [agora, deles]);
   const antes = useMemo(() => situar(meus, deles), [meus, deles]);
@@ -108,12 +132,13 @@ export function useJogo() {
   const diaVirada = falta === 0 ? HOJE : Math.max(HOJE, Math.ceil(vividos + (DISTANCIA0 - base) / (base / vividos)));
   const minDia = Math.ceil((falta / TAXA + minHoje) / (PRAZO - HOJE + 1));
   return {
-    materias, meus, alvo, setAlvo, sessao, seg, votos, partes, estados, antes, falta, totalMeus, totalDeles, euTotal, rivalTotal, hojeMin, fim, boletins, rodando, diaVirada, minDia,
+    materias, meus, alvo, setAlvo, roteiro, setRoteiro, virados, ritmo, setRitmo, zenAuto, setZenAuto, sons, setSons: (x: boolean) => { somLigado.v = x; setSons(x); }, sessao, seg, descanso, relogioSeg: sessao?.pausa ? descanso : R.foco ? Math.max(0, fimBloco - seg) : seg, naPausa: !!sessao?.pausa, bloco: sessao?.blocos ?? 0, votos, partes, estados, antes, falta, totalMeus, totalDeles, euTotal, rivalTotal, hojeMin, fim, boletins, rodando, diaVirada, minDia,
     est: (uf: string) => estados.find((s) => s.id === uf)!,
     estAntes: (uf: string) => antes.find((s) => s.id === uf)!,
-    comecar: useCallback((mat: Materia, uf?: string) => { if (uf) setAlvo(uf); setFim(null); setSessao({ mat, seg: 0, desde: Date.now() }); }, []),
-    pausar: () => setSessao((s) => s && (s.desde ? { ...s, seg: s.seg + (Date.now() - s.desde) / 1000, desde: null } : { ...s, desde: Date.now() })),
-    adiantar: (min: number) => setSessao((s) => s && { ...s, seg: s.seg + min * 60 }),
+    comecar: useCallback((mat: Materia) => { setFim(null); setSessao({ mat, seg: 0, desde: Date.now(), ritmo, blocos: 0, pausa: null }); }, [ritmo]),
+    pularPausa: () => setSessao((s) => s && { ...s, pausa: null, desde: Date.now() }),
+    pausar: () => setSessao((s) => s && (s.pausa ? s : s.desde ? { ...s, seg: s.seg + (Date.now() - s.desde) / 1000, desde: null } : { ...s, desde: Date.now() })),
+    adiantar: (min: number) => setSessao((s) => s && (s.pausa ? { ...s, pausa: 1 } : { ...s, seg: s.seg + (R.foco ? Math.max(0, Math.min(min * 60, fimBloco - seg)) : min * 60) })),
     concluir: () => { if (!sessao) return; setFim({ mat: sessao.mat, min: Math.max(1, Math.round(seg / 60)) }); setSessao(null); },
     ajustar: (d: number) => setFim((f) => f && { ...f, min: Math.max(1, f.min + d) }),
     registrar: () => setFim({ mat: MATERIAS[0], min: 30 }),
@@ -121,13 +146,14 @@ export function useJogo() {
     descartar: () => { setFim(null); setSessao(null); },
     guardar: () => {
       if (!fim) return () => {};
-      const volta = { meus, hojeMin, boletins, alvo, feitos };
+      const volta = { meus, hojeMin, boletins, roteiro, virados, feitos };
       setFeitos({ ...feitos, [fim.mat.n]: (feitos[fim.mat.n] ?? 0) + fim.min });
       setMeus(agora); setHojeMin(hojeMin + fim.min);
       setBoletins([{ mat: fim.mat.nome, icone: fim.mat.icone, min: fim.min, destinos: partes.map((p) => p.uf), quando: 'Agora' }, ...boletins]);
-      const s = situar(agora, deles); if (s.find((x) => x.id === alvo)!.falta === 0) setAlvo(proximos(s)[0].id);
+      const s = situar(agora, deles); const caiu = partes.map((p) => p.uf).filter((u) => s.find((x) => x.id === u)!.falta === 0), resto = roteiro.filter((u) => !caiu.includes(u));
+      setVirados([...virados, ...caiu]); setRoteiro(resto.length ? resto : [proximos(s)[0].id]);
       setFim(null);
-      return () => { setMeus(volta.meus); setHojeMin(volta.hojeMin); setBoletins(volta.boletins); setAlvo(volta.alvo); setFeitos(volta.feitos); };
+      return () => { setMeus(volta.meus); setHojeMin(volta.hojeMin); setBoletins(volta.boletins); setRoteiro(volta.roteiro); setVirados(volta.virados); setFeitos(volta.feitos); };
     },
   };
 }

@@ -30,18 +30,6 @@ export function BarraLugar({ s, alta }: { s: Situacao; alta?: boolean }) {
   );
 }
 
-/** Caminho até a virada: seus votos avançam da esquerda, os do adversário recuam a chegada pela direita. */
-export function Caminho({ j }: { j: Jogo }) {
-  const t = j.totalMeus + j.falta, ideal = ((HOJE - 1) / PRAZO) * 100;
-  return (
-    <span className="eg-barra" data-alta role="img" aria-label={`Caminho até a virada: ${int(j.totalMeus)} de ${int(t)} votos; o ideal de hoje é ${Math.round(ideal)}%`}>
-      <i data-estudo style={v({ width: `${(j.totalMeus / t) * 100}%`, '--c': EU.cor })} />
-      <i data-estudo style={v({ width: `${(j.totalDeles / t) * 100}%`, '--c': RIVAL.cor, marginLeft: 'auto' })} />
-      <em style={{ left: `${ideal}%` }} />
-    </span>
-  );
-}
-
 export function Forma({ uf, tamanho = 28, cor, children }: { uf: string; tamanho?: number; cor?: string; children?: ReactNode }) {
   const f = forma(uf), [[a, b], [c, d]] = f.b, m = Math.max(c - a, d - b) * 1.06, x = (a + c - m) / 2, y = (b + d - m) / 2;
   return <svg className="eg-forma" width={tamanho} height={tamanho} viewBox={`${x} ${y} ${m} ${m}`} aria-hidden="true">{children ?? <path d={f.d} fill={cor ?? 'currentColor'} />}</svg>;
@@ -79,30 +67,52 @@ export function rota(ufs: string[]) {
 }
 
 export type ModoMapa = 'somado' | 'oficial' | 'estudo';
-export function Mapa({ j, modo = 'somado', sel, aoTocar, caravana, foco }: { j: Jogo; modo?: ModoMapa; sel?: string | null; aoTocar?: (uf: string) => void; caravana?: string[]; foco?: string }) {
-  const max = Math.max(...j.estados.map((s) => s.meus + s.deles));
-  let vb = '0 0 400 400';
-  if (foco) { const [[a, b], [c, d]] = forma(foco).b, m = Math.max(c - a, d - b) * 2.1; vb = `${(a + c - m) / 2} ${(b + d - m) / 2} ${m} ${m}`; }
-  const alvo = caravana?.at(-1);
+/** Placar do Brasil inteiro: é ele que decide a eleição. */
+export function PlacarBrasil({ j, modo = 'somado', mini }: { j: Jogo; modo?: ModoMapa; mini?: boolean }) {
+  const euOf = j.euTotal - j.totalMeus, rivalOf = j.rivalTotal - j.totalDeles, of = modo === 'oficial', meus = of ? 0 : j.totalMeus, deles = of ? 0 : j.totalDeles;
+  const p = (euOf + meus) / (euOf + rivalOf + meus + deles), dif = Math.max(0, rivalOf + deles - euOf - meus + 1);
+  const s = { euOf, rivalOf, meus, deles, pct: p } as Situacao;
+  if (modo === 'estudo') {
+    const t = meus + deles;
+    return (
+      <div className="eg-br"><p className="eg-br-t"><b>Brasil</b><span>só votos de estudo</span></p>
+        <span className="eg-barra" data-alta role="img" aria-label={`${EU.nome} +${int(meus)}, ${RIVAL.nome} +${int(deles)}`}><i data-estudo style={v({ width: `${(meus / t) * 100}%`, '--c': EU.cor })} /><i data-estudo style={v({ width: `${(deles / t) * 100}%`, '--c': RIVAL.cor })} /><s /></span>
+        <p className="eg-lados"><span>{EU.nome} <b>+{curto(meus)}</b></span><span>{RIVAL.nome} <b>+{curto(deles)}</b></span></p></div>
+    );
+  }
   return (
-    <svg className="eg-mapa" viewBox={vb} role="group" aria-label="Mapa do Brasil por estado">
+    <div className="eg-br" data-mini={mini || undefined}>
+      <p className="eg-br-t"><b>Brasil</b><span>{dif ? <>faltam <b>{curto(dif)}</b> votos</> : <b>{EU.nome} virou</b>}</span></p>
+      <BarraLugar s={s} alta={!mini} />
+      {!mini && <p className="eg-lados"><span>{EU.nome} <b>{pct(p)}</b></span><span>{RIVAL.nome} <b>{pct(1 - p)}</b></span></p>}
+    </div>
+  );
+}
+
+/** Caravana: caminho cheio = estados já virados; tracejado = próximas paradas, numeradas na ordem. */
+export interface Rota { feito: string[]; roteiro: string[] }
+export function Mapa({ j, modo = 'somado', sel, aoTocar, caravana }: { j: Jogo; modo?: ModoMapa; sel?: string | null; aoTocar?: (uf: string) => void; caravana?: Rota }) {
+  const max = Math.max(...j.estados.map((s) => s.meus + s.deles)), c = caravana, ida = c ? [...c.feito, ...c.roteiro.slice(0, 1)] : [];
+  return (
+    <svg className="eg-mapa" viewBox="0 0 400 400" role="group" aria-label="Mapa do Brasil por estado">
       {FORMAS.map((f) => {
         const s = j.est(f.id), of = s.euOf / (s.euOf + s.rivalOf), p = modo === 'oficial' ? of : s.pct;
-        const est = s.meus + s.deles, lado = modo === 'estudo' ? s.meus >= s.deles : p > 0.5;
+        const est = s.meus + s.deles, lado = modo === 'estudo' ? s.meus >= s.deles : p > 0.5, n = c ? c.roteiro.indexOf(f.id) + 1 : 0;
         const op = modo === 'estudo' ? (est ? 0.3 + 0.7 * Math.sqrt(est / max) : 0) : 0.34 + Math.min(0.62, Math.abs(p - 0.5) * 2.6);
         return (
-          <g key={f.id} className="eg-uf" role={aoTocar ? 'button' : undefined} tabIndex={aoTocar ? 0 : undefined} aria-label={`${s.nome}: ${lado ? EU.nome : RIVAL.nome} na frente`} onClick={() => aoTocar?.(f.id)} onKeyDown={(e) => e.key === 'Enter' && aoTocar?.(f.id)}>
+          <g key={f.id} className="eg-uf" role={aoTocar ? 'button' : undefined} tabIndex={aoTocar ? 0 : undefined} aria-label={`${s.nome}: ${lado ? EU.nome : RIVAL.nome} na frente${n ? `, parada ${n}` : ''}`} onClick={() => aoTocar?.(f.id)} onKeyDown={(e) => e.key === 'Enter' && aoTocar?.(f.id)}>
             <path d={f.d} fill="var(--geg-superficie-2)" />
             <path d={f.d} fill={lado ? EU.cor : RIVAL.cor} fillOpacity={op} stroke="var(--geg-superficie)" strokeWidth=".8" className="eg-uf-cor" />
           </g>
         );
       })}
       {sel && <path d={forma(sel).d} fill="none" stroke="var(--geg-texto)" strokeWidth="1.8" pointerEvents="none" />}
-      {caravana && caravana.length > 1 && (
+      {c && (
         <g pointerEvents="none">
-          <path d={rota(caravana)} className="eg-rota-fundo" /><path d={rota(caravana)} className="eg-rota" />
-          {caravana.slice(0, -1).map((u, i) => <circle key={i} cx={forma(u).c[0]} cy={forma(u).c[1]} r="4" className="eg-parada" />)}
-          {alvo && <g transform={`translate(${forma(alvo).c})`}><circle r="14" className="eg-pulso" /><circle r="7" className="eg-aqui" /></g>}
+          {c.roteiro.length > 1 && <><path d={rota(c.roteiro)} className="eg-rota-fundo" data-vem="" /><path d={rota(c.roteiro)} className="eg-rota" data-vem="" /></>}
+          {ida.length > 1 && <><path d={rota(ida)} className="eg-rota-fundo" /><path d={rota(ida)} className="eg-rota" /></>}
+          {c.feito.map((u) => <g key={u} transform={`translate(${forma(u).c})`}><circle r="7.5" className="eg-aqui" /><path d="M-3 .2-.8 2.4 3.2-2.2" className="eg-ok" /></g>)}
+          {/* de trás para a frente: a parada 1 fica por cima */ c.roteiro.map((u, i) => <g key={u} transform={`translate(${forma(u).c})`}>{i === 0 && <circle r="15" className="eg-pulso" />}<circle r={i ? 9 : 11} className={i ? 'eg-parada' : 'eg-aqui'} /><text className="eg-pn" data-aqui={i === 0 || undefined} y="4.4">{i + 1}</text></g>).reverse()}
         </g>
       )}
     </svg>
@@ -130,21 +140,6 @@ export function Semana({ m }: { m: Materia }) {
   return <span className="eg-semana" aria-hidden="true">{m.semana.map((x, i) => <i key={i} data-ok={x || undefined} data-hoje={i === 6 || undefined} />)}</span>;
 }
 
-/** Anel de começar: ícone da matéria, vira ▶ ao apontar. */
-export function LinhaMateria({ m, aoComecar }: { m: Materia; aoComecar: () => void }) {
-  const p = m.de ? Math.min(1, m.feito / m.de) : 0;
-  return (
-    <button className="eg-ln" onClick={aoComecar} aria-label={`Estudar ${m.nome}`}>
-      <span className="eg-anel" data-ok={p >= 1 || undefined}>
-        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" /><circle cx="18" cy="18" r="16" pathLength="1" strokeDasharray={`${p} 1`} transform="rotate(-90 18 18)" /></svg>
-        <Icone nome={m.icone} tamanho={17} /><Icone nome="play" tamanho={15} />
-      </span>
-      <span className="eg-ln-t"><b>{m.nome}</b><small>{p >= 1 ? 'Meta da semana cumprida' : `${m.feito} de ${m.de} ${m.unidade}`}</small></span>
-      <Semana m={m} />
-    </button>
-  );
-}
-
 export function LinhaEstado({ s, sel, alvo, aoTocar }: { s: Situacao; sel?: boolean; alvo?: boolean; aoTocar?: () => void }) {
   return (
     <button className="eg-ln eg-est" aria-pressed={sel} onClick={aoTocar}>
@@ -154,7 +149,7 @@ export function LinhaEstado({ s, sel, alvo, aoTocar }: { s: Situacao; sel?: bool
     </button>
   );
 }
-export const Alvo = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" role="img" aria-label="Alvo de hoje" className="eg-alvo"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".8" /></svg>;
+export const Alvo = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" role="img" aria-label="Parada atual" className="eg-alvo"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".8" /></svg>;
 
 export function Secao({ t, fim, children }: { t: string; fim?: ReactNode; children: ReactNode }) {
   return <section className="eg-sec"><header><h3>{t}</h3>{fim && <span>{fim}</span>}</header>{children}</section>;

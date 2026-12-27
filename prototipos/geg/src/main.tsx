@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Botao, GegProvider, Segmentado } from '@geg-labs/react';
 import { Marca } from './pecas';
-import { Aparelho, type Larg, type V } from './telas';
+import { Aparelho, type Escolha, type Fecho, type Inicio, type Larg } from './telas';
 
 const CORES = { verde: ['Verde', '#4F9D6B', '#357550'], roxo: ['Roxo', '#8C6FD6', '#6B4FB0'], petroleo: ['Petróleo', '#2F8F8C', '#226E6B'], laranja: ['Laranja', '#D98242', '#A36031'] } as const;
 type Cor = keyof typeof CORES;
@@ -18,32 +18,32 @@ const perfil = (c: Cor) => ({
   forma: { raio: 'suave' as const, densidade: 'padrao' as const, superficie: 'plana' as const, agrupamento: 'lista' as const },
 });
 
-const D: Record<V, { nome: string; ideia: string; bom: string; preco: string }> = {
-  A: { nome: 'Apuração', ideia: 'O placar em uma barra e as matérias em lista. Tocar no anel já começa a sessão.', bom: 'A mais próxima do GEG Tracker. Mostra tudo sem trocar de tela.', preco: 'É a que menos surpreende.' },
-  B: { nome: 'Caravana', ideia: 'O mapa é a tela inicial. A cobrinha é a rota da campanha, e na sessão o estado enche de votos.', bom: 'A que mais tem cara de eleição e de Brasil.', preco: 'Números da campanha ficam a um toque.' },
-  C: { nome: 'Urna', ideia: 'Cada matéria tem um número. Você digita, confere e aperta Confirma.', bom: 'Ritual rápido e único. Quase um brinquedo.', preco: 'Pede dois toques a mais, e a cola precisa estar por perto.' },
-  D: { nome: 'Diário', ideia: 'O dia é uma frase que você edita. Embaixo, um gráfico com os seus dias e os da adversária.', bom: 'A mais calma, e a que melhor explica o que fazer.', preco: 'O mapa fica em segundo plano.' },
+type Id = 'caravana' | 'mista' | 'urna';
+const D: Record<Id, { nome: string; ideia: string; bom: string; preco: string; e: Escolha }> = {
+  caravana: { nome: 'Caravana', ideia: 'Você monta um roteiro de estados no mapa e estuda para virar um por um. No fim sai um boletim.', bom: 'O mapa e o placar do Brasil estão sempre na frente.', preco: 'A urna não aparece.', e: { inicio: 'caravana', sessao: 'caravana', fecho: 'boletim' } },
+  mista: { nome: 'Caravana com urna', ideia: 'O mesmo roteiro no mapa. No fim da sessão, você confirma os votos na urna, com o som dela.', bom: 'A urna vira o prêmio da sessão, sem atrasar o começo.', preco: 'Um passo a mais para fechar se quiser corrigir algo.', e: { inicio: 'caravana', sessao: 'caravana', fecho: 'urna' } },
+  urna: { nome: 'Urna', ideia: 'Tudo na urna: você digita a matéria, estuda no visor e confirma os votos no final.', bom: 'O ritual mais marcante, com som do começo ao fim.', preco: 'O mapa e o roteiro ficam a um toque.', e: { inicio: 'urna', sessao: 'urna', fecho: 'urna' } },
 };
-const LETRAS: V[] = ['A', 'B', 'C', 'D'];
-const SES: Record<V, string> = { A: 'Régua', B: 'Estado enche', C: 'Urna', D: 'Onda' };
+const IDS: Id[] = ['caravana', 'mista', 'urna'];
 
 function Vitrine() {
-  const [ver, setVer] = useState<'todas' | 'uma'>('todas'), [h, setH] = useState<V>('A'), [s, setS] = useState<V>('A');
+  const [ver, setVer] = useState<'todas' | 'uma'>('todas'), [e, setE] = useState<Escolha>(D.mista.e);
   const [larg, setLarg] = useState<Larg>('celular'), [cor, setCor] = useState<Cor>('verde');
   const raizTema = () => document.documentElement.dataset.theme;
   const [tema, setTema] = useState<'claro' | 'escuro'>(() => (raizTema() ? raizTema() === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'escuro' : 'claro');
   const [estreita, setEstreita] = useState(innerWidth < 1100);
   useEffect(() => { const f = () => setEstreita(innerWidth < 1100); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
   useEffect(() => { document.body.style.background = tema === 'escuro' ? '#171614' : '#EFEDEA'; }, [tema]);
-  const abrir = (v: V) => { setH(v); setS(v); setVer('uma'); };
-  const pura = h === s;
+  const abrir = (v: Id) => { setE(D[v].e); setVer('uma'); };
+  const pura = IDS.find((v) => Object.entries(D[v].e).every(([k, x]) => e[k as keyof Escolha] === x));
+  const Op = ({ t, k, o }: { t: string; k: keyof Escolha; o: [Inicio | Fecho, string][] }) => <fieldset><legend>{t}</legend>{o.map(([x, r]) => <button key={x} aria-pressed={e[k] === x} onClick={() => setE({ ...e, [k]: x })}>{r}</button>)}</fieldset>;
   return (
     <GegProvider perfil={perfil(cor)} tema={tema} className="vt">
       <header className="vt-topo">
-        <span className="vt-nome"><Marca tamanho={32} /><h1>Quatro direções para o Estude e Ganhe</h1></span>
+        <span className="vt-nome"><Marca tamanho={32} /><h1>Estude e Ganhe, rodada 2</h1></span>
         <nav aria-label="Direção">
           <button aria-pressed={ver === 'todas'} onClick={() => setVer('todas')}>Comparar</button>
-          {LETRAS.map((v) => <button key={v} aria-pressed={ver === 'uma' && pura && h === v} onClick={() => abrir(v)}>{D[v].nome}</button>)}
+          {IDS.map((v) => <button key={v} aria-pressed={ver === 'uma' && pura === v} onClick={() => abrir(v)}>{D[v].nome}</button>)}
         </nav>
         <div className="vt-op">
           <div role="radiogroup" aria-label="Cor do app" className="vt-cores">{(Object.keys(CORES) as Cor[]).map((c) => <button key={c} role="radio" aria-checked={cor === c} aria-label={CORES[c][0]} title={CORES[c][0]} onClick={() => setCor(c)}><i style={{ background: CORES[c][1] }} /></button>)}</div>
@@ -52,30 +52,32 @@ function Vitrine() {
         </div>
       </header>
       {ver === 'todas' ? (
-        <div className="vt-todas">{LETRAS.map((v) => (
-          <section key={v}><header><h2>{D[v].nome}</h2><Botao variante="tonal" tamanho="pequeno" aoPressionar={() => abrir(v)}>Abrir</Botao></header><p>{D[v].ideia}</p><div className="vt-moldura" data-larg="celular"><Aparelho hoje={v} sessao={v} larg="celular" /></div></section>
+        <div className="vt-todas">{IDS.map((v) => (
+          <section key={v}><header><h2>{D[v].nome}</h2><Botao variante="tonal" tamanho="pequeno" aoPressionar={() => abrir(v)}>Abrir</Botao></header><p>{D[v].ideia}</p><div className="vt-moldura" data-larg="celular"><Aparelho {...D[v].e} larg="celular" /></div></section>
         ))}</div>
       ) : (
         <div className="vt-uma" data-larg={estreita ? 'celular' : larg}>
           <aside>
-            <h2>{pura ? D[h].nome : 'Sua combinação'}</h2>
-            {pura ? <><p>{D[h].ideia}</p><p><b>A favor.</b> {D[h].bom}</p><p><b>Contra.</b> {D[h].preco}</p></> : <p>Tela inicial de {D[h].nome} com a sessão {SES[s]}.</p>}
-            <fieldset><legend>Tela inicial</legend>{LETRAS.map((v) => <button key={v} aria-pressed={h === v} onClick={() => setH(v)}>{D[v].nome}</button>)}</fieldset>
-            <fieldset><legend>Sessão</legend>{LETRAS.map((v) => <button key={v} aria-pressed={s === v} onClick={() => setS(v)}>{SES[v]}</button>)}</fieldset>
+            <h2>{pura ? D[pura].nome : 'Sua combinação'}</h2>
+            {pura && <><p>{D[pura].ideia}</p><p><b>A favor.</b> {D[pura].bom}</p><p><b>Contra.</b> {D[pura].preco}</p></>}
+            {Op({ t: 'Tela inicial', k: 'inicio', o: [['caravana', 'Caravana'], ['urna', 'Urna']] })}
+            {Op({ t: 'Sessão', k: 'sessao', o: [['caravana', 'Estado enche'], ['urna', 'Urna']] })}
+            {Op({ t: 'Fim da sessão', k: 'fecho', o: [['boletim', 'Boletim'], ['urna', 'Urna']] })}
           </aside>
-          <div className="vt-moldura" data-larg={estreita ? 'celular' : larg}><Aparelho hoje={h} sessao={s} larg={estreita ? 'celular' : larg} /></div>
+          <div className="vt-moldura" data-larg={estreita ? 'celular' : larg}><Aparelho {...e} larg={estreita ? 'celular' : larg} /></div>
         </div>
       )}
       <section className="vt-fluxos">
-        <h2>O que muda nos fluxos, em qualquer direção</h2>
+        <h2>O que mudou nesta rodada</h2>
         <ul>
-          <li><b>O destino vem antes.</b> Hoje os votos caem num saldo e você distribui depois. Agora você estuda para virar um estado, e o app diz quantos minutos faltam.</li>
-          <li><b>Início e Estudar viram uma tela.</b> As duas repetiam prazo, meta e sequência. De cinco abas, ficam quatro.</li>
-          <li><b>Nova campanha em três passos.</b> Era um formulário só. Desafios e taxa ficam em “Mais opções”.</li>
-          <li><b>Boletim no fim da sessão.</b> Dá para corrigir o tempo se o relógio ficou ligado, trocar o estado e desfazer.</li>
-          <li><b>Previsão do dia da virada.</b> Mostra quando você chega no ritmo atual e quanto falta por dia para caber no prazo.</li>
-          <li><b>Dia perdido tem volta.</b> Compensando os minutos no dia seguinte, a adversária devolve os votos.</li>
+          <li><b>Montar a caravana ficou direto.</b> Toque nos estados na ordem. O app numera as paradas, soma o tempo e diz quanto ainda falta no Brasil.</li>
+          <li><b>Placar do Brasil no mapa.</b> Aparece na tela inicial, na sessão e na aba Mapa, com, sem ou só com votos de estudo.</li>
+          <li><b>Pomodoro.</b> 25/5, 50/10 ou livre. A pausa não vira voto.</li>
+          <li><b>Modo zen.</b> Sete cenas com música e som calmos, em foto parada ou em movimento. Também aceita foto, vídeo e música seus.</li>
+          <li><b>Som da urna.</b> Recriado nas mesmas frequências e durações das gravações: tecla, confirma e fim.</li>
+          <li><b>Urna no fim da sessão.</b> Você confere os votos, corrige se precisar e confirma.</li>
         </ul>
+        <p>Fotos do modo zen: Píer e Neve, Unsplash (CC0). Mar, Nattu Adnan. Lago, Peter Thomas. Chuva, Unsplash. Noite, Pexels.</p>
         <p>Votos oficiais do TSE, 2º turno de 2014. Os votos de estudo, dias e metas são um exemplo.</p>
       </section>
     </GegProvider>
