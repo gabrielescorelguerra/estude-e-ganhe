@@ -33,7 +33,9 @@ npm run build    # produção em dist/
 `npm run ingest -- --year 2022` (ou 2018, 2014, 2010) baixa o arquivo `votacao_candidato_munzona_2022` do TSE (~580 MB) e as malhas municipais, valida os totais contra o resultado oficial e gera `public/data` e `public/geo`. O app usa só esse snapshot, sem acessar o TSE em tempo de execução.
 
 ## Android
-O mesmo código vira APK com Capacitor: `npm run cap:sync` e depois abra `android/` no Android Studio, ou deixe o GitHub Actions gerar. Cada push publica o APK na release `apk-latest`.
+O mesmo código vira APK com Capacitor: `npm run cap:sync` e depois abra `android/` no Android Studio, ou deixe o GitHub Actions gerar. Cada push publica uma release `build-N` com o APK, no formato que a [GEG Store](https://github.com/geg-labs/geg-store) espera.
+
+Isso depende de três Secrets no repositório: `KEYSTORE_B64`, `KEYSTORE_PASSWORD` e `KEY_ALIAS`. A chave não pode mudar depois da primeira instalação. Sem eles, sai só um APK de teste na release `apk-latest`, que não atualiza por cima.
 
 ## Site (GitHub Pages)
 O workflow `pages.yml` publica o app como site estático a cada push na branch padrão. Para ligar: **Settings → Pages → Source: GitHub Actions**. O endereço fica `https://<usuario>.github.io/estude-e-ganhe/`. O app instala como PWA e funciona offline depois da primeira visita.

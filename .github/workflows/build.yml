@@ -38,20 +38,49 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
-      - name: 'Compilar APK (debug, instalável direto)'
+      - name: Preparar a chave de assinatura
+        id: chave
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" || { echo "::error::Falta KEYSTORE_PASSWORD ou KEY_ALIAS nos Secrets"; exit 1; }
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/app.jks"
+            echo "fixa=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Sem KEYSTORE_B64: APK de teste, com chave descartável. Ele não atualiza por cima e não vira build-N na GEG Store."
+            keytool -genkeypair -keystore "$RUNNER_TEMP/app.jks" -alias teste -keyalg RSA -keysize 2048 -validity 365 -storepass descartavel -keypass descartavel -dname "CN=Teste"
+            echo "fixa=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Compilar APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Renomear
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk estude-e-ganhe.apk
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/app.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || 'descartavel' }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'teste' }}
+        run: ./gradlew assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }}
+      - name: Conferir assinatura e versão
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk estude-e-ganhe.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs estude-e-ganhe.apk
+          "$BT/aapt" dump badging estude-e-ganhe.apk | head -1 | tee /dev/stderr | grep -q "versionName='build-${{ github.run_number }}'"
       - uses: actions/upload-artifact@v4
         with: { name: estude-e-ganhe-apk, path: estude-e-ganhe.apk }
-      - name: 'Publicar na release apk-latest'
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      # regra da GEG Store: uma release por build, com a tag igual ao versionName
+      - name: Publicar para a GEG Store
+        if: steps.chave.outputs.fixa == 'true'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "build-${{ github.run_number }}" estude-e-ganhe.apk --target "$GITHUB_SHA" --title "build-${{ github.run_number }}" --notes "Build automático"
+      - name: Publicar APK de teste
+        if: steps.chave.outputs.fixa == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: APK mais recente
-          body: "APK de debug gerado automaticamente a partir do último commit (${{ github.sha }}). Habilite 'instalar apps desconhecidos' no Android para instalar."
+          name: APK de teste
+          body: "APK com chave descartável, gerado do commit ${{ github.sha }}. Não instala por cima de outra versão."
           prerelease: true
           files: estude-e-ganhe.apk
           target_commitish: ${{ github.sha }}
