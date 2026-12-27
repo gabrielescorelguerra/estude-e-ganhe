@@ -241,8 +241,7 @@ body{margin:0}
 .eg-seq>span{display:grid;grid-template-columns:20px minmax(0,1fr);gap:0 7px;min-width:0;align-items:center;font-size:13px}.eg-seq i,.eg-paradas li>i{font-style:normal;font-size:11.5px;font-weight:700;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--geg-texto);box-sizing:border-box}.eg-seq i{grid-row:span 2}.eg-seq b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .eg-seq>button{margin-left:auto;flex:none}
 [data-larg=computador] .eg-seq{display:grid;gap:10px}[data-larg=computador] .eg-seq>button{margin:4px 0 0;justify-self:start}
-.eg-rota[data-vem]{stroke-width:3;stroke-dasharray:1 7}.eg-rota-fundo[data-vem]{stroke-width:7;opacity:.75}
-.eg-parada{stroke-width:2}.eg-aqui{stroke-width:2}.eg-ok{fill:none;stroke:var(--geg-superficie);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.eg-parada{stroke-width:2}.eg-aqui{stroke-width:2}
 .eg-pn{font:700 12.5px var(--geg-fonte);text-anchor:middle;fill:var(--geg-texto)}.eg-pn[data-aqui]{fill:var(--geg-superficie)}
 /* roteiro */
 .eg-rot .eg-topo{justify-content:flex-start;margin-left:-12px}.eg-rot{display:flex;flex-direction:column;min-height:100%;box-sizing:border-box;padding-bottom:0!important}
@@ -285,3 +284,4 @@ body{margin:0}
 .vt-todas{grid-auto-columns:375px}
 .eg-uf{outline:0}.eg-uf:focus-visible .eg-uf-cor{stroke:var(--geg-texto);stroke-width:2}
 .eg-pag-urna>.eg-sec{max-width:860px}.eg-fecho .eg-visor{min-height:226px}
+.eg-outro{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:99px;font-size:13px;font-weight:600;color:var(--geg-primaria-texto);box-shadow:inset 0 0 0 1.5px var(--geg-contorno-forte)}.eg-outro select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font-size:16px}.eg-outro:focus-within{outline:2px solid var(--geg-texto);outline-offset:2px}.eg-outro option{color:#111;background:#fff}.eg-alvos .eg-outro{grid-column:1/-1;justify-content:center;border-radius:12px;min-height:44px}

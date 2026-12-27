@@ -20,7 +20,7 @@ const perfil = (c: Cor) => ({
 
 type Id = 'caravana' | 'mista' | 'urna';
 const D: Record<Id, { nome: string; ideia: string; bom: string; preco: string; e: Escolha }> = {
-  caravana: { nome: 'Caravana', ideia: 'Você monta um roteiro de estados no mapa e estuda para virar um por um. No fim sai um boletim.', bom: 'O mapa e o placar do Brasil estão sempre na frente.', preco: 'A urna não aparece.', e: { inicio: 'caravana', sessao: 'caravana', fecho: 'boletim' } },
+  caravana: { nome: 'Caravana', ideia: 'Você monta um roteiro de estados no mapa e estuda um por um. No fim sai um boletim.', bom: 'O mapa e o placar do Brasil estão sempre na frente.', preco: 'A urna não aparece.', e: { inicio: 'caravana', sessao: 'caravana', fecho: 'boletim' } },
   mista: { nome: 'Caravana com urna', ideia: 'O mesmo roteiro no mapa. No fim da sessão, você confirma os votos na urna, com o som dela.', bom: 'A urna vira o prêmio da sessão, sem atrasar o começo.', preco: 'Um passo a mais para fechar se quiser corrigir algo.', e: { inicio: 'caravana', sessao: 'caravana', fecho: 'urna' } },
   urna: { nome: 'Urna', ideia: 'Tudo na urna: você digita a matéria, estuda no visor e confirma os votos no final.', bom: 'O ritual mais marcante, com som do começo ao fim.', preco: 'O mapa e o roteiro ficam a um toque.', e: { inicio: 'urna', sessao: 'urna', fecho: 'urna' } },
 };
@@ -70,10 +70,10 @@ function Vitrine() {
       <section className="vt-fluxos">
         <h2>O que mudou nesta rodada</h2>
         <ul>
-          <li><b>Montar a caravana ficou direto.</b> Toque nos estados na ordem. O app numera as paradas, soma o tempo e diz quanto ainda falta no Brasil.</li>
+          <li><b>Montar a caravana ficou direto.</b> Escolha qualquer estado, na ordem que quiser, no mapa ou na lista. Onde você já vence, a parada aumenta a vantagem. O mapa mostra só o roteiro atual.</li>
           <li><b>Placar do Brasil no mapa.</b> Aparece na tela inicial, na sessão e na aba Mapa, com, sem ou só com votos de estudo.</li>
           <li><b>Pomodoro.</b> 25/5, 50/10 ou livre. A pausa não vira voto.</li>
-          <li><b>Modo zen.</b> Sete cenas com música e som calmos, em foto parada ou em movimento. Também aceita foto, vídeo e música seus.</li>
+          <li><b>Modo zen.</b> Só o relógio sobre sete cenas com som calmo, paradas ou em movimento. Também aceita foto, vídeo e música seus.</li>
           <li><b>Som da urna.</b> Recriado nas mesmas frequências e durações das gravações: tecla, confirma e fim.</li>
           <li><b>Urna no fim da sessão.</b> Você confere os votos, corrige se precisar e confirma.</li>
         </ul>

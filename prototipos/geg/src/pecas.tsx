@@ -36,7 +36,7 @@ export function Forma({ uf, tamanho = 28, cor, children }: { uf: string; tamanho
 }
 
 /** Contorno do estado que enche de votos; a superfície é a cobrinha. */
-export function Enche({ uf, p, tamanho, rodando }: { uf: string; p: number; tamanho: number | string; rodando: boolean }) {
+export function Enche({ uf, p, tamanho, rodando, fundo = RIVAL.cor }: { fundo?: string; uf: string; p: number; tamanho: number | string; rodando: boolean }) {
   const id = useId().replace(/:/g, ''), f = forma(uf), [[a, b], [c, d]] = f.b, L = c - a, A = d - b, m = Math.max(L, A) * 1.04;
   const y = d - A * Math.min(1, p), o = L / 3, amp = p >= 1 ? 0 : A * 0.022;
   let onda = `M${a - o * 2} ${d + 5}V${y}`;
@@ -45,14 +45,14 @@ export function Enche({ uf, p, tamanho, rodando }: { uf: string; p: number; tama
   return (
     <svg className="eg-enche" style={{ width: tamanho, height: tamanho }} viewBox={`${(a + c - m) / 2} ${(b + d - m) / 2} ${m} ${m}`} aria-hidden="true">
       <clipPath id={id}><path d={f.d} /></clipPath>
-      <path d={f.d} fill={RIVAL.cor} opacity=".2" />
+      <path d={f.d} fill={fundo} opacity=".2" />
       <g clipPath={`url(#${id})`}><path d={onda} fill={EU.cor} className={rodando && p < 1 ? 'eg-onda' : undefined} style={v({ '--o': `${o}px` })} /></g>
       <path d={f.d} fill="none" stroke={p >= 1 ? EU.cor : 'var(--geg-contorno-forte)'} strokeWidth={m / 170} />
     </svg>
   );
 }
 
-/** Cobrinha: rota que serpenteia entre os estados já visitados. */
+/** Cobrinha: rota que serpenteia entre as paradas. */
 export function rota(ufs: string[]) {
   const P = ufs.map((u) => forma(u).c);
   let d = `M${P[0][0]} ${P[0][1]}`;
@@ -89,15 +89,14 @@ export function PlacarBrasil({ j, modo = 'somado', mini }: { j: Jogo; modo?: Mod
   );
 }
 
-/** Caravana: caminho cheio = estados já virados; tracejado = próximas paradas, numeradas na ordem. */
-export interface Rota { feito: string[]; roteiro: string[] }
-export function Mapa({ j, modo = 'somado', sel, aoTocar, caravana }: { j: Jogo; modo?: ModoMapa; sel?: string | null; aoTocar?: (uf: string) => void; caravana?: Rota }) {
-  const max = Math.max(...j.estados.map((s) => s.meus + s.deles)), c = caravana, ida = c ? [...c.feito, ...c.roteiro.slice(0, 1)] : [];
+/** Caravana: só o roteiro atual, com as paradas numeradas na ordem. */
+export function Mapa({ j, modo = 'somado', sel, aoTocar, caravana }: { j: Jogo; modo?: ModoMapa; sel?: string | null; aoTocar?: (uf: string) => void; caravana?: string[] }) {
+  const max = Math.max(...j.estados.map((s) => s.meus + s.deles)), c = caravana;
   return (
     <svg className="eg-mapa" viewBox="0 0 400 400" role="group" aria-label="Mapa do Brasil por estado">
       {FORMAS.map((f) => {
         const s = j.est(f.id), of = s.euOf / (s.euOf + s.rivalOf), p = modo === 'oficial' ? of : s.pct;
-        const est = s.meus + s.deles, lado = modo === 'estudo' ? s.meus >= s.deles : p > 0.5, n = c ? c.roteiro.indexOf(f.id) + 1 : 0;
+        const est = s.meus + s.deles, lado = modo === 'estudo' ? s.meus >= s.deles : p > 0.5, n = c ? c.indexOf(f.id) + 1 : 0;
         const op = modo === 'estudo' ? (est ? 0.3 + 0.7 * Math.sqrt(est / max) : 0) : 0.34 + Math.min(0.62, Math.abs(p - 0.5) * 2.6);
         return (
           <g key={f.id} className="eg-uf" role={aoTocar ? 'button' : undefined} tabIndex={aoTocar ? 0 : undefined} aria-label={`${s.nome}: ${lado ? EU.nome : RIVAL.nome} na frente${n ? `, parada ${n}` : ''}`} onClick={() => aoTocar?.(f.id)} onKeyDown={(e) => e.key === 'Enter' && aoTocar?.(f.id)}>
@@ -109,10 +108,8 @@ export function Mapa({ j, modo = 'somado', sel, aoTocar, caravana }: { j: Jogo; 
       {sel && <path d={forma(sel).d} fill="none" stroke="var(--geg-texto)" strokeWidth="1.8" pointerEvents="none" />}
       {c && (
         <g pointerEvents="none">
-          {c.roteiro.length > 1 && <><path d={rota(c.roteiro)} className="eg-rota-fundo" data-vem="" /><path d={rota(c.roteiro)} className="eg-rota" data-vem="" /></>}
-          {ida.length > 1 && <><path d={rota(ida)} className="eg-rota-fundo" /><path d={rota(ida)} className="eg-rota" /></>}
-          {c.feito.map((u) => <g key={u} transform={`translate(${forma(u).c})`}><circle r="7.5" className="eg-aqui" /><path d="M-3 .2-.8 2.4 3.2-2.2" className="eg-ok" /></g>)}
-          {/* de trás para a frente: a parada 1 fica por cima */ c.roteiro.map((u, i) => <g key={u} transform={`translate(${forma(u).c})`}>{i === 0 && <circle r="15" className="eg-pulso" />}<circle r={i ? 9 : 11} className={i ? 'eg-parada' : 'eg-aqui'} /><text className="eg-pn" data-aqui={i === 0 || undefined} y="4.4">{i + 1}</text></g>).reverse()}
+          {c.length > 1 && <><path d={rota(c)} className="eg-rota-fundo" /><path d={rota(c)} className="eg-rota" /></>}
+          {/* de trás para a frente: a parada 1 fica por cima */ c.map((u, i) => <g key={u} transform={`translate(${forma(u).c})`}>{i === 0 && <circle r="15" className="eg-pulso" />}<circle r={i ? 9 : 11} className={i ? 'eg-parada' : 'eg-aqui'} /><text className="eg-pn" data-aqui={i === 0 || undefined} y="4.4">{i + 1}</text></g>).reverse()}
         </g>
       )}
     </svg>

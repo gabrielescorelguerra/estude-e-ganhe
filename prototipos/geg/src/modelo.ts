@@ -30,11 +30,10 @@ export const DIAS = [95, 100, 60, 90, 0, 120, 90, 92, 100, 90, 45].map((min, i) 
 
 const MEUS0: Record<string, number> = { AP: 92000, TO: 148000, MG: 500000, RJ: 406600 };
 const DELES0: Record<string, number> = { MG: 22803, BA: 31000, CE: 20000, RJ: 14747 };
-export const VIRADOS0 = ['AP', 'TO'];
 const ROTEIRO0 = ['MG', 'RJ', 'AL'];
 export const NORDESTE = ['AL', 'SE', 'PB', 'RN', 'PI', 'PE', 'CE', 'BA', 'MA'];
 
-const ARTIGO: Record<string, string> = { MG: 'Minas Gerais', RJ: 'o Rio de Janeiro', AM: 'o Amazonas', PA: 'o Pará', SE: 'Sergipe', AL: 'Alagoas', AP: 'o Amapá', TO: 'o Tocantins', PB: 'a Paraíba', RN: 'o Rio Grande do Norte', BA: 'a Bahia', CE: 'o Ceará', PE: 'Pernambuco', PI: 'o Piauí', MA: 'o Maranhão' };
+const ARTIGO: Record<string, string> = { MG: 'Minas Gerais', RJ: 'o Rio de Janeiro', AM: 'o Amazonas', PA: 'o Pará', SE: 'Sergipe', AL: 'Alagoas', AP: 'o Amapá', TO: 'o Tocantins', PB: 'a Paraíba', RN: 'o Rio Grande do Norte', BA: 'a Bahia', CE: 'o Ceará', PE: 'Pernambuco', PI: 'o Piauí', MA: 'o Maranhão', PR: 'o Paraná', RS: 'o Rio Grande do Sul', MS: 'o Mato Grosso do Sul', ES: 'o Espírito Santo', DF: 'o Distrito Federal', AC: 'o Acre' };
 export const comArtigo = (uf: string) => ARTIGO[uf] ?? LUGARES.find((l) => l.id === uf)?.nome ?? uf;
 
 export const LUGARES = (eleicao.places as { id: string; name: string; kind: string; votes: number[][] }[]).map((p) => ({ id: p.id, nome: p.name, uf: p.kind === 'uf', rival: p.votes[1][0], eu: p.votes[1][1] }));
@@ -59,19 +58,27 @@ const situar = (meus: Votos, deles: Votos): Situacao[] => LUGARES.map((l) => {
   return { id: l.id, nome: l.nome, uf: l.uf, euOf: l.eu, rivalOf: l.rival, meus: m, deles: d, falta: Math.max(0, b - a + 1), pct: a / (a + b), virou: l.eu <= l.rival && a > b };
 });
 
-/** Os votos seguem o roteiro: enchem a parada atual até virar e o que sobra vai para a próxima. */
+/** Os votos seguem só o roteiro escolhido: enchem a parada até virar e o que sobra vai para a próxima. Onde o candidato já vence, a parada recebe a sessão inteira. */
 export function repartir(votos: number, roteiro: string[], meus: Votos, deles: Votos): { uf: string; votos: number }[] {
-  const s = situar(meus, deles), fila = [...roteiro, ...proximos(s).map((x) => x.id).filter((x) => !roteiro.includes(x))];
+  const s = situar(meus, deles), fila = roteiro;
   const out: { uf: string; votos: number }[] = [];
   let r = votos;
   for (const uf of fila) {
     if (r <= 0) break;
     const falta = s.find((x) => x.id === uf)!.falta;
-    if (!falta) continue;
-    const v = Math.min(r, falta);
+    const v = falta ? Math.min(r, falta) : r;
     out.push({ uf, votos: v }); r -= v;
   }
+  if (r > 0 && out.length) out[out.length - 1].votos += r;
   return out;
+}
+/** Tempo de uma parada: até virar ou, onde já vence, uma sessão de reforço. */
+export const custo = (s: Situacao) => (s.falta ? dur(s.falta / TAXA) : '1 sessão');
+/** Andamento da parada 1 durante a sessão. */
+export function andamento(j: Jogo) {
+  const de = j.estAntes(j.alvo).falta, vence = !de, p = vence ? Math.min(1, (j.hojeMin + j.votos / TAXA) / META) : Math.min(1, j.votos / de), virou = !vence && p >= 1, prox = j.partes[1]?.uf ?? j.alvo;
+  const [a, b, c] = vence ? [`Reforçando ${comArtigo(j.alvo)}: `, `+${curto(j.votos)}`, ' votos'] : virou ? ['', `${j.est(j.alvo).nome} virou.`, ` Os votos agora ${prox === j.alvo ? 'aumentam a vantagem' : `vão para ${comArtigo(prox)}`}.`] : ['Faltam ', dur((de - j.votos) / TAXA), ` para virar ${comArtigo(j.alvo)}`];
+  return { p, virou, vence, a, b, c };
 }
 export const proximos = (s: Situacao[]) => s.filter((x) => x.uf && x.falta > 0).sort((a, b) => a.falta - b.falta);
 
@@ -85,7 +92,7 @@ export function useJogo() {
   const [meus, setMeus] = useState<Votos>(MEUS0);
   const [hojeMin, setHojeMin] = useState(0);
   const [roteiro, setRoteiro] = useState<string[]>(ROTEIRO0);
-  const [virados, setVirados] = useState<string[]>(VIRADOS0);
+  const [acabou, setAcabou] = useState(false);
   const [ritmo, setRitmo] = useState<Ritmo>('25');
   const [zenAuto, setZenAuto] = useState(false);
   const [sons, setSons] = useState(somLigado.v);
@@ -132,7 +139,7 @@ export function useJogo() {
   const diaVirada = falta === 0 ? HOJE : Math.max(HOJE, Math.ceil(vividos + (DISTANCIA0 - base) / (base / vividos)));
   const minDia = Math.ceil((falta / TAXA + minHoje) / (PRAZO - HOJE + 1));
   return {
-    materias, meus, alvo, setAlvo, roteiro, setRoteiro, virados, ritmo, setRitmo, zenAuto, setZenAuto, sons, setSons: (x: boolean) => { somLigado.v = x; setSons(x); }, sessao, seg, descanso, relogioSeg: sessao?.pausa ? descanso : R.foco ? Math.max(0, fimBloco - seg) : seg, naPausa: !!sessao?.pausa, bloco: sessao?.blocos ?? 0, votos, partes, estados, antes, falta, totalMeus, totalDeles, euTotal, rivalTotal, hojeMin, fim, boletins, rodando, diaVirada, minDia,
+    materias, meus, alvo, setAlvo, roteiro, acabou, setRoteiro: (r: string[]) => { setAcabou(false); setRoteiro(r); }, ritmo, setRitmo, zenAuto, setZenAuto, sons, setSons: (x: boolean) => { somLigado.v = x; setSons(x); }, sessao, seg, descanso, relogioSeg: sessao?.pausa ? descanso : R.foco ? Math.max(0, fimBloco - seg) : seg, naPausa: !!sessao?.pausa, bloco: sessao?.blocos ?? 0, votos, partes, estados, antes, falta, totalMeus, totalDeles, euTotal, rivalTotal, hojeMin, fim, boletins, rodando, diaVirada, minDia,
     est: (uf: string) => estados.find((s) => s.id === uf)!,
     estAntes: (uf: string) => antes.find((s) => s.id === uf)!,
     comecar: useCallback((mat: Materia) => { setFim(null); setSessao({ mat, seg: 0, desde: Date.now(), ritmo, blocos: 0, pausa: null }); }, [ritmo]),
@@ -146,14 +153,14 @@ export function useJogo() {
     descartar: () => { setFim(null); setSessao(null); },
     guardar: () => {
       if (!fim) return () => {};
-      const volta = { meus, hojeMin, boletins, roteiro, virados, feitos };
+      const volta = { meus, hojeMin, boletins, roteiro, acabou, feitos };
       setFeitos({ ...feitos, [fim.mat.n]: (feitos[fim.mat.n] ?? 0) + fim.min });
       setMeus(agora); setHojeMin(hojeMin + fim.min);
       setBoletins([{ mat: fim.mat.nome, icone: fim.mat.icone, min: fim.min, destinos: partes.map((p) => p.uf), quando: 'Agora' }, ...boletins]);
       const s = situar(agora, deles); const caiu = partes.map((p) => p.uf).filter((u) => s.find((x) => x.id === u)!.falta === 0), resto = roteiro.filter((u) => !caiu.includes(u));
-      setVirados([...virados, ...caiu]); setRoteiro(resto.length ? resto : [proximos(s)[0].id]);
+      setAcabou(!resto.length); setRoteiro(resto.length ? resto : roteiro.slice(-1));
       setFim(null);
-      return () => { setMeus(volta.meus); setHojeMin(volta.hojeMin); setBoletins(volta.boletins); setRoteiro(volta.roteiro); setVirados(volta.virados); setFeitos(volta.feitos); };
+      return () => { setMeus(volta.meus); setHojeMin(volta.hojeMin); setBoletins(volta.boletins); setRoteiro(volta.roteiro); setAcabou(volta.acabou); setFeitos(volta.feitos); };
     },
   };
 }

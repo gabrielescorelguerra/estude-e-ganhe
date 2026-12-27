@@ -1,7 +1,7 @@
 /* Telas da rodada 2: Caravana e Urna. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Abas, Botao, BotaoIcone, Deslizante, Icone, Interruptor, Lateral, NavegacaoInferior, NotificacoesProvider, Passos, Segmentado, useNotificacao, type DestinoNav } from '@geg-labs/react';
-import { DIAS, DISTANCIA0, EU, HOJE, LIVRE, MATERIAS, META, NORDESTE, PRAZO, RITMOS, RIVAL, TAXA, comArtigo, curto, dur, int, pct, proximos, relogio, useJogo, type Jogo, type Materia, type Ritmo } from './modelo';
+import { DIAS, DISTANCIA0, EU, HOJE, LIVRE, MATERIAS, META, NORDESTE, PRAZO, RITMOS, RIVAL, TAXA, LUGARES, andamento, comArtigo, custo, curto, dur, int, pct, proximos, relogio, useJogo, type Jogo, type Materia, type Ritmo } from './modelo';
 import { Alvo, BarraLugar, Dias, Enche, Forma, LinhaEstado, Mapa, Marca, PlacarBrasil, Secao, Semana, Texto, type ModoMapa } from './pecas';
 import { som } from './som';
 import { Zen } from './zen';
@@ -23,12 +23,17 @@ function Recuperar({ j }: { j: Jogo }) {
   if (feito >= falta) return <p className="eg-obs"><Icone nome="check" tamanho={15} /> Ontem recuperado: {RIVAL.nome} devolveu {int(d.deles)} votos.</p>;
   return <p className="eg-obs"><Icone nome="refresh" tamanho={15} /><span><b>Ontem faltaram {falta} min.</b> Estude {falta} min além da meta hoje e {RIVAL.nome} devolve {curto(d.deles)} votos.</span></p>;
 }
+const ORDEM = LUGARES.filter((l) => l.uf).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+function EscolherEstado({ rotulo, fora, aoEscolher }: { rotulo: string; fora: string[]; aoEscolher: (uf: string) => void }) {
+  return <span className="eg-outro"><Icone nome="plus" tamanho={15} />{rotulo}<select aria-label={rotulo} value="" onChange={(e) => aoEscolher(e.target.value)}><option value="" disabled>{rotulo}</option>{ORDEM.filter((l) => !fora.includes(l.id)).map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</select></span>;
+}
 function Alvos({ j, aoEscolher }: { j: Jogo; aoEscolher?: () => void }) {
   return (
     <div className="eg-alvos" role="radiogroup" aria-label="Para onde vão os votos">
-      {proximos(j.estados).slice(0, 4).map((s) => (
-        <button key={s.id} role="radio" aria-checked={j.alvo === s.id} onClick={() => { j.setAlvo(s.id); aoEscolher?.(); }}><Forma uf={s.id} tamanho={22} /><b>{s.nome}</b><small>{dur(s.falta / TAXA)}</small></button>
+      {[...j.roteiro, ...proximos(j.estados).map((s) => s.id).filter((u) => !j.roteiro.includes(u))].slice(0, 4).map((u) => j.estados.find((s) => s.id === u)!).map((s) => (
+        <button key={s.id} role="radio" aria-checked={j.alvo === s.id} onClick={() => { j.setAlvo(s.id); aoEscolher?.(); }}><Forma uf={s.id} tamanho={22} /><b>{s.nome}</b><small>{custo(s)}</small></button>
       ))}
+      <EscolherEstado rotulo="Outro estado" fora={[]} aoEscolher={(u) => { j.setAlvo(u); aoEscolher?.(); }} />
     </div>
   );
 }
@@ -53,9 +58,9 @@ function ComoFunciona({ fechar }: { fechar: () => void }) {
   return (
     <Folha titulo="Como funciona a caravana" fechar={fechar}>
       <ol className="eg-como">
-        <li><b>Monte o roteiro</b><span>Toque nos estados que quer virar, na ordem. Ou use um roteiro pronto.</span></li>
+        <li><b>Monte o roteiro</b><span>Toque em qualquer estado, na ordem que quiser. Ou use um roteiro pronto.</span></li>
         <li><b>Estude</b><span>Cada minuto vale {int(TAXA)} votos no estado da parada 1.</span></li>
-        <li><b>O estado vira, a caravana anda</b><span>O que sobrar da sessão já cai na próxima parada.</span></li>
+        <li><b>O estado vira, a caravana anda</b><span>O que sobrar já cai na próxima parada. Onde {EU.nome} já vence, a parada dura uma sessão e aumenta a vantagem.</span></li>
       </ol>
       <p className="eg-corrido">Os estados somam para o total do Brasil. É o total que decide a eleição.</p>
       <Botao largo tamanho="grande" aoPressionar={fechar}>Entendi</Botao>
@@ -70,18 +75,19 @@ function HojeCaravana({ j, larg, ir }: P) {
     <div className="eg-caravana">
       <div className="eg-car-mapa">
         <PlacarBrasil j={j} />
-        <Mapa j={j} caravana={{ feito: j.virados, roteiro: j.roteiro }} aoTocar={() => ir('roteiro')} />
+        <Mapa j={j} caravana={j.roteiro} aoTocar={() => ir('roteiro')} />
         <button className="eg-como-b" onClick={() => setFolha('como')}>Como funciona</button>
       </div>
       <div className="eg-car-pe">
-        <div className="eg-agora"><Forma uf={a.id} tamanho={46} cor={RIVAL.cor} /><span><small>Parada 1 de {n}</small><b>{a.nome}</b><small>{EU.nome} {pct(a.pct)} · vira com <b>{dur(a.falta / TAXA)}</b></small></span></div>
+        <div className="eg-agora"><Forma uf={a.id} tamanho={46} cor={a.pct > 0.5 ? EU.cor : RIVAL.cor} /><span><small>{j.acabou ? 'Roteiro concluído' : `Parada 1 de ${n}`}</small><b>{a.nome}</b><small>{EU.nome} {pct(a.pct)} · {a.falta ? <>vira com <b>{custo(a)}</b></> : 'já está na frente'}</small></span></div>
         <BarraLugar s={a} />
-        <Botao tamanho="grande" largo icone="play" aoPressionar={() => j.comecar(mat)}>Estudar {mat.nome}</Botao>
+        {j.acabou && <Botao tamanho="grande" largo aoPressionar={() => ir('roteiro')}>Escolher próximos estados</Botao>}
+        <Botao tamanho="grande" largo variante={j.acabou ? 'secundario' : 'primario'} icone="play" aoPressionar={() => j.comecar(mat)}>Estudar {mat.nome}</Botao>
         <button className="eg-resumo" onClick={() => setFolha('opcoes')}>{RITMOS[j.ritmo].nome}{j.zenAuto && ' · modo zen'}<span>Trocar matéria ou ritmo</span></button>
-        <div className="eg-seq" aria-label="Próximas paradas">
-          {j.roteiro.slice(1, larg === 'celular' ? 3 : 6).map((u, i) => <span key={u}><i>{i + 2}</i><b>{j.est(u).nome}</b><small>{dur(j.est(u).falta / TAXA)}</small></span>)}
-          <Botao variante="tonal" tamanho="pequeno" aoPressionar={() => ir('roteiro')}>{n > 1 ? 'Editar roteiro' : 'Montar roteiro'}</Botao>
-        </div>
+        {!j.acabou && <div className="eg-seq" aria-label="Próximas paradas">
+          {j.roteiro.slice(1, larg === 'celular' ? 3 : 6).map((u, i) => <span key={u}><i>{i + 2}</i><b>{j.est(u).nome}</b><small>{custo(j.est(u))}</small></span>)}
+          <Botao variante="tonal" tamanho="pequeno" aoPressionar={() => ir('roteiro')}>Editar roteiro</Botao>
+        </div>}
         {larg === 'computador' && <Secao t={`Dia ${HOJE} de ${PRAZO}`} fim={<HojeProg j={j} />}><Recuperar j={j} /></Secao>}
       </div>
       {folha === 'opcoes' && <Folha titulo="Sua sessão" fechar={() => setFolha(null)}><Mats j={j} mat={mat} aoMudar={setMat} /><OpcoesSessao j={j} /><Botao tamanho="grande" largo icone="play" aoPressionar={() => j.comecar(mat)}>Estudar {mat.nome}</Botao></Folha>}
@@ -92,14 +98,9 @@ function HojeCaravana({ j, larg, ir }: P) {
 
 /* ───────── Montar o roteiro ───────── */
 function Roteiro({ j, larg, ir }: P) {
-  const [r, setR] = useState(j.roteiro), [aviso, setAviso] = useState('');
-  const perto = proximos(j.estados), min = r.reduce((t, u) => t + j.est(u).falta, 0) / TAXA, resta = Math.max(0, j.falta - min * TAXA);
-  const tocar = (u: string) => {
-    const s = j.est(u);
-    if (!s.falta) { setAviso(`${s.nome} já está com ${EU.nome}.`); return; }
-    setAviso(''); setR(r.includes(u) ? r.filter((x) => x !== u) : [...r, u]);
-  };
-  const ate = (l: string[]) => () => { setAviso(''); setR(l); };
+  const [r, setR] = useState(j.acabou ? [] : j.roteiro);
+  const perto = proximos(j.estados), min = r.reduce((t, u) => t + j.est(u).falta, 0) / TAXA, reforcos = r.filter((u) => !j.est(u).falta).length, resta = Math.max(0, j.falta - min * TAXA);
+  const tocar = (u: string) => setR(r.includes(u) ? r.filter((x) => x !== u) : [...r, u]);
   const prontos: [string, string[]][] = [
     ['Mais rápidos', perto.slice(0, 3).map((s) => s.id)],
     ['Mais votos', [...perto].sort((a, b) => b.euOf + b.rivalOf - a.euOf - a.rivalOf).slice(0, 3).map((s) => s.id)],
@@ -110,17 +111,17 @@ function Roteiro({ j, larg, ir }: P) {
       <header className="eg-topo"><BotaoIcone icone="chev" className="eg-volta" rotulo="Voltar" aoPressionar={() => ir('hoje')} /><h2>Monte a caravana</h2></header>
       <div className="eg-cols">
         <div>
-          <p className="eg-dica" role="status">{aviso || 'Toque nos estados na ordem em que quer virar. Toque de novo para tirar.'}</p>
-          <Mapa j={j} caravana={{ feito: j.virados, roteiro: r }} aoTocar={tocar} />
+          <p className="eg-dica">Toque em qualquer estado, na ordem que quiser. Toque de novo para tirar.</p>
+          <Mapa j={j} caravana={r} aoTocar={tocar} />
         </div>
         <div>
-          <div className="eg-prontos"><small>Roteiros prontos</small>{prontos.map(([t, l]) => <button key={t} aria-pressed={l.join() === r.join()} onClick={ate(l)}>{t}</button>)}</div>
+          <div className="eg-prontos"><small>Roteiros prontos</small>{prontos.map(([t, l]) => <button key={t} aria-pressed={l.join() === r.join()} onClick={() => setR(l)}>{t}</button>)}<EscolherEstado rotulo="Escolher na lista" fora={r} aoEscolher={tocar} /></div>
           <ol className="eg-paradas">{r.map((u, i) => { const s = j.est(u); return (
-            <li key={u}><i>{i + 1}</i><Forma uf={u} tamanho={26} cor={RIVAL.cor} /><span><b>{s.nome}</b><small>{EU.nome} {pct(s.pct)}</small></span><b className="eg-dir">{dur(s.falta / TAXA)}</b>
+            <li key={u}><i>{i + 1}</i><Forma uf={u} tamanho={26} cor={s.pct > 0.5 ? EU.cor : RIVAL.cor} /><span><b>{s.nome}</b><small>{EU.nome} {pct(s.pct)}</small></span><b className="eg-dir">{custo(s)}</b>
               <BotaoIcone icone="chevd" className="eg-cima" rotulo={`Subir ${s.nome}`} desativado={!i} aoPressionar={() => setR([...r.slice(0, i - 1), u, r[i - 1], ...r.slice(i + 1)])} /><BotaoIcone icone="x" rotulo={`Tirar ${s.nome}`} aoPressionar={() => tocar(u)} /></li>); })}</ol>
         </div>
       </div>
-      <footer className="eg-rot-pe" data-larg={larg}><p>{r.length ? <><b>{r.length} {r.length > 1 ? 'paradas' : 'parada'}, {dur(min)} de estudo.</b> {resta ? <>Depois delas, faltam {curto(resta)} votos no Brasil.</> : <>Com elas, {EU.nome} vira o Brasil.</>}</> : 'Escolha pelo menos um estado.'}</p><Botao tamanho="grande" desativado={!r.length} aoPressionar={() => { j.setRoteiro(r); ir('hoje'); }}>Usar roteiro</Botao></footer>
+      <footer className="eg-rot-pe" data-larg={larg}><p>{r.length ? <><b>{r.length} {r.length > 1 ? 'paradas' : 'parada'}{min > 0 && <>, {dur(min)}</>}{reforcos > 0 && ` + ${reforcos} ${reforcos > 1 ? 'sessões' : 'sessão'}`}.</b> {resta ? <>Depois delas, faltam {curto(resta)} votos no Brasil.</> : <>Com elas, {EU.nome} vira o Brasil.</>}</> : 'Escolha pelo menos um estado.'}</p><Botao tamanho="grande" desativado={!r.length} aoPressionar={() => { j.setRoteiro(r); ir('hoje'); }}>Usar roteiro</Botao></footer>
     </div>
   );
 }
@@ -151,7 +152,7 @@ function HojeUrna({ j, larg, ir }: P) {
               <p className="eg-vis-nome">{m ? m.nome : d.length === 2 ? 'Número errado' : 'Digite o número'}</p>
               {m && m.de > 0 && <p className="eg-vis-s"><Semana m={m} /> {m.feito} de {m.de} {m.unidade}</p>}
             </div>
-            <button className="eg-vis-alvo" onClick={() => ir('roteiro')} aria-label={`Parada 1: ${a.nome}. Editar roteiro`}><Forma uf={a.id} tamanho={larg === 'celular' ? 66 : 110} cor={RIVAL.cor} /><small>{a.nome}</small><b>{dur(a.falta / TAXA)}</b></button>
+            <button className="eg-vis-alvo" onClick={() => ir('roteiro')} aria-label={`Parada 1: ${a.nome}. Editar roteiro`}><Forma uf={a.id} tamanho={larg === 'celular' ? 66 : 110} cor={a.pct > 0.5 ? EU.cor : RIVAL.cor} /><small>{a.nome}</small><b>{custo(a)}</b></button>
             <p className="eg-vis-pe">{m ? <><b>CONFIRMA</b> começa, <b>CORRIGE</b> apaga.</> : <>Seus votos vão para {comArtigo(a.id)}.</>}</p>
           </>
         }
@@ -168,15 +169,15 @@ function Boletins({ j, n }: { j: Jogo; n?: number }) {
 
 /* ───────── Sessão ───────── */
 function Sessao({ j, v, abrirZen }: { j: Jogo; v: Inicio; abrirZen: () => void }) {
-  const s = j.sessao!, a = j.est(j.alvo), de = j.estAntes(j.alvo).falta, p = Math.min(1, j.votos / de), virou = p >= 1, R = RITMOS[s.ritmo];
-  const linha = virou ? <><b>{a.nome} virou.</b> Os votos agora vão para {comArtigo(j.partes[1]?.uf ?? j.alvo)}.</> : <>Faltam <b>{dur((de - j.votos) / TAXA)}</b> para virar {comArtigo(j.alvo)}</>;
+  const s = j.sessao!, a = j.est(j.alvo), { p, virou, vence, ...tx } = andamento(j), R = RITMOS[s.ritmo];
+  const linha = <>{tx.a}<b>{tx.b}</b>{tx.c}</>;
   const fase = R.foco > 0 && <p className="eg-fase"><span aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} data-ok={i < (j.bloco % 4 || (j.naPausa ? 4 : 0)) || undefined} data-vez={(!j.naPausa && i === j.bloco % 4) || undefined} />)}</span>{j.naPausa ? (j.bloco % 4 ? 'Pausa' : 'Pausa longa') : j.rodando ? `Foco ${(j.bloco % 4) + 1} de 4` : 'Pausado'}</p>;
   const pausar = j.naPausa ? j.pularPausa : j.pausar, rot = j.naPausa ? 'Pular pausa' : j.rodando ? 'Pausar' : 'Retomar';
   const topo = <header className="eg-ses-topo"><span><Icone nome={s.mat.icone} tamanho={18} />{s.mat.nome}</span><div><button className="eg-proto" onClick={() => j.adiantar(25)}>{j.naPausa ? 'Fim da pausa' : '+25 min'} (protótipo)</button><Botao variante="tonal" tamanho="pequeno" icone="moon" aoPressionar={abrirZen}>Zen</Botao></div></header>;
   if (v === 'urna') return (
     <div className="eg-ses" data-v="C">{topo}
       <Urna tela={<><div className="eg-vis-c">{fase || <small>{j.rodando ? 'Estudando' : 'Pausado'}</small>}<time className="eg-t">{relogio(j.relogioSeg)}</time><p className="eg-vis-nome">+{int(j.votos)} votos</p></div>
-        <div className="eg-vis-alvo"><Enche uf={j.alvo} p={p} tamanho={96} rodando={j.rodando} /><small>{a.nome}</small><b>{pct(a.pct)}</b></div>
+        <div className="eg-vis-alvo"><Enche uf={j.alvo} p={p} tamanho={96} rodando={j.rodando} fundo={vence ? EU.cor : undefined} /><small>{a.nome}</small><b>{pct(a.pct)}</b></div>
         <p className="eg-vis-pe">{linha}{!virou && <>. <b>CONFIRMA</b> encerra.</>}</p></>}
         teclado={<Teclas branco={[rot, pausar]} corrige={['Descarta', j.descartar]} confirma={() => { som.confirma(); j.concluir(); }} />} />
       <PlacarBrasil j={j} mini />
@@ -184,7 +185,7 @@ function Sessao({ j, v, abrirZen }: { j: Jogo; v: Inicio; abrirZen: () => void }
   );
   return (
     <div className="eg-ses" data-v="B">{topo}
-      <div className="eg-ses-c">{fase}<Enche uf={j.alvo} p={p} tamanho="min(270px, 66cqw)" rodando={j.rodando} /><time className="eg-t">{relogio(j.relogioSeg)}</time><p>{linha}</p></div>
+      <div className="eg-ses-c">{fase}<Enche uf={j.alvo} p={p} tamanho="min(270px, 66cqw)" rodando={j.rodando} fundo={vence ? EU.cor : undefined} /><time className="eg-t">{relogio(j.relogioSeg)}</time><p>{linha}</p></div>
       <PlacarBrasil j={j} mini />
       <div className="eg-ses-b"><Botao variante="secundario" tamanho="grande" aoPressionar={pausar}>{rot}</Botao><Botao tamanho="grande" icone="check" aoPressionar={j.concluir}>Concluir</Botao></div>
     </div>
@@ -202,7 +203,7 @@ function FechoUrna({ j, aoGuardar }: { j: Jogo; aoGuardar: () => void }) {
       <Urna
         tela={fim ? <div className="eg-votou" role="status"><b>FIM</b><small>{int(j.votos)} votos em {j.partes.map((x) => j.est(x.uf).nome).join(' e ')}</small></div> : (
           <>
-            <div className="eg-vis-c"><small>{f.mat.nome}, {dur(f.min)}</small><p className="eg-total"><b>{int(j.votos)}</b></p><p className="eg-vis-nome">{d.nome}</p><small>{pct(a.pct)} → {pct(d.pct)}{!d.falta && ' · virou'}</small>{j.partes[1] && <small>e {int(j.partes[1].votos)} para {comArtigo(j.partes[1].uf)}</small>}</div>
+            <div className="eg-vis-c"><small>{f.mat.nome}, {dur(f.min)}</small><p className="eg-total"><b>{int(j.votos)}</b></p><p className="eg-vis-nome">{d.nome}</p><small>{pct(a.pct)} → {pct(d.pct)}{!d.falta && a.falta > 0 && ' · virou'}</small>{j.partes[1] && <small>e {int(j.partes[1].votos)} para {comArtigo(j.partes[1].uf)}</small>}</div>
             <div className="eg-vis-alvo"><Enche uf={d.id} p={d.falta ? Math.min(1, p.votos / a.falta) : 1} tamanho={96} rodando={false} /></div>
             <p className="eg-vis-pe">Confira e aperte <b>CONFIRMA</b>. Para mudar o tempo ou o estado, <b>CORRIGE</b>.</p>
           </>
@@ -249,7 +250,7 @@ function TelaMapa({ j, larg }: P) {
       <BarraLugar s={s} alta />
       <p className="eg-lados"><span>{EU.nome} <b>{pct(s.pct)}</b></span><span>{RIVAL.nome} <b>{pct(1 - s.pct)}</b></span></p>
       <dl><div><dt>Oficial (TSE)</dt><dd>{int(s.euOf)} × {int(s.rivalOf)}</dd></div><div><dt>Votos de estudo</dt><dd>+{int(s.meus)} × +{int(s.deles)}</dd></div></dl>
-      {s.falta > 0 ? (naRota >= 0 ? <p className="eg-obs"><Alvo /><span>É a parada {naRota + 1} da caravana. Vira com <b>{dur(s.falta / TAXA)}</b> de estudo.</span></p> : <Botao largo aoPressionar={() => j.setRoteiro([...j.roteiro, s.id])}>Pôr na caravana · {dur(s.falta / TAXA)}</Botao>) : <p className="eg-obs"><Icone nome="check" tamanho={15} /> {EU.nome} está na frente aqui.</p>}
+      {(naRota >= 0 ? <p className="eg-obs"><Alvo /><span>É a parada {naRota + 1} da caravana. {s.falta > 0 && <>Vira com <b>{custo(s)}</b> de estudo.</>}</span></p> : <Botao largo aoPressionar={() => j.setRoteiro([...j.roteiro, s.id])}>Pôr na caravana · {custo(s)}</Botao>)}
     </div>
   );
   return (

@@ -4,7 +4,7 @@ import { BotaoIcone, Icone } from '@geg-labs/react';
 import { engine, type Bed, type Music } from '../../../src/audio/ambient';
 import { CENAS, CenaViva } from './cenas';
 import { Enche } from './pecas';
-import { TAXA, comArtigo, dur, relogio, type Jogo } from './modelo';
+import { EU, andamento, relogio, type Jogo } from './modelo';
 
 const FONTES: Record<string, [string, string, number]> = { padrao: ['Moderna', 'var(--geg-fonte)', 600], leve: ['Leve', 'var(--geg-fonte)', 300], serifa: ['Serifada', 'Georgia, "Times New Roman", serif', 400] };
 const MUSICAS: [Music, string][] = [['nenhuma', 'Sem música'], ['pad', 'Acordes'], ['padsinos', 'Acordes e sinos'], ['sinos', 'Sinos']];
@@ -15,7 +15,7 @@ export function Zen({ j, fechar }: { j: Jogo; fechar: () => void }) {
   const [id, setId] = useState('pier'), cena = CENAS.find((c) => c.id === id) ?? CENAS[0], meu = id === 'meu';
   const [viva, setViva] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches), [som, setSom] = useState(true);
   const [musica, setMusica] = useState<Music>(cena.musica), [fundo, setFundo] = useState<Bed>(cena.fundo), [vol, setVol] = useState(55);
-  const [fonte, setFonte] = useState('padrao'), [mostra, setMostra] = useState<Record<string, boolean>>({ materia: false, falta: true, estado: false });
+  const [fonte, setFonte] = useState('padrao'), [mostra, setMostra] = useState<Record<string, boolean>>({ materia: false, falta: false, estado: false });
   const [painel, setPainel] = useState<'cenas' | 'ajustes' | null>('cenas'), [acordado, setAcordado] = useState(true);
   const [arq, setArq] = useState<{ url: string; video: boolean } | null>(null), [faixa, setFaixa] = useState('');
   const t = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), raiz = useRef<HTMLDivElement>(null);
@@ -26,18 +26,17 @@ export function Zen({ j, fechar }: { j: Jogo; fechar: () => void }) {
   // Som só durante o foco: na pausa ele some aos poucos.
   useEffect(() => { engine.configure({ music: musica, bed: fundo, musicVol: vol, bedVol: vol }); engine.setActive(som && j.rodando); }, [musica, fundo, vol, som, j.rodando]);
   const escolher = (c: (typeof CENAS)[number]) => { setId(c.id); setMusica(c.musica); setFundo(c.fundo); };
-  const de = j.estAntes(j.alvo).falta, p = Math.min(1, j.votos / de), virou = p >= 1;
-  const nome = j.est(j.alvo).nome, estado = id === 'estado' || mostra.estado;
+  const { p, vence, virou, a, b, c } = andamento(j), estado = id === 'estado' || mostra.estado;
   return (
     <div ref={raiz} tabIndex={-1} className="eg-zen" data-dorme={(!acordado && !painel) || undefined} role="dialog" aria-label="Modo zen" onPointerMove={acordar} onPointerDown={() => { engine.unlock(); acordar(); }} onKeyDown={(e) => { acordar(); if (e.key === 'Escape') (painel === 'ajustes' ? setPainel(null) : fechar()); }}>
       {meu && arq ? (arq.video ? <video className="eg-z-cena" src={arq.url} autoPlay loop muted playsInline /> : <img className="eg-z-cena" src={arq.url} alt="" />) : cena.foto && <CenaViva cena={cena} viva={viva} />}
       <div className="eg-z-veu" />
       <header className="eg-z-some"><BotaoIcone icone="x" rotulo="Sair do modo zen" aoPressionar={fechar} /><button className="eg-proto" onClick={() => j.adiantar(25)}>{j.naPausa ? 'Fim da pausa' : '+25 min'} (protótipo)</button><button className="eg-z-som" onClick={() => setSom(!som)} aria-pressed={som}><Icone nome="music" tamanho={16} />{som ? 'Som ligado' : 'Sem som'}</button></header>
       <div className="eg-z-c" style={{ fontFamily: FONTES[fonte][1] }}>
-        {estado && <Enche uf={j.alvo} p={p} tamanho={id === 'estado' ? 'min(260px, 60cqw)' : 110} rodando={j.rodando} />}
+        {estado && <Enche uf={j.alvo} p={p} tamanho={id === 'estado' ? 'min(260px, 60cqw)' : 110} rodando={j.rodando} fundo={vence ? EU.cor : undefined} />}
         {mostra.materia && <p>{j.sessao?.mat.nome}</p>}
         <time style={{ fontWeight: FONTES[fonte][2] }}>{relogio(j.relogioSeg)}</time>
-        <p>{j.naPausa ? 'Pausa. Levante um pouco.' : !j.rodando ? 'Pausado' : mostra.falta && (virou ? `${nome} virou` : `${dur((de - j.votos) / TAXA)} para virar ${comArtigo(j.alvo)}`)}</p>
+        <p>{j.naPausa ? 'Pausa. Levante um pouco.' : !j.rodando ? 'Pausado' : mostra.falta && (virou ? b : a + b + c)}</p>
       </div>
       <footer className="eg-z-some">
         {painel === 'ajustes' && (
