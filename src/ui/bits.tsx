@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { motion } from 'motion/react';
+import { useState } from 'react';
 import type { CandidateMeta, Election, Tally } from '../core/types';
 import { fmtInt, fmtPct } from '../core/format';
 import { rank } from '../core';
-import type { MapMode } from '../state/store';
 import { Count } from './motion';
 
 export function initials(name: string) {
@@ -28,26 +26,6 @@ export function Avatar({ c, lg }: { c: CandidateMeta; lg?: boolean }) {
   );
 }
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose?: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <motion.div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-      <motion.div className="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={wide ? { width: 'min(760px,100%)' } : undefined}
-        initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 380, damping: 32 }}>
-        <h2>{title}</h2>
-        {children}
-      </motion.div>
-    </motion.div>
-  );
-}
-
 /**
  * Barras de resultado, conforme o que o jogador escolheu ver:
  *  - simulado: total (oficial + seus votos + oposição), com o acréscimo em listras na cor do candidato;
@@ -57,7 +35,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 export function ResultBars({
   election, order, official, study, opp = {}, focusNr, limit = 6, mode = 'simulado',
 }: {
-  election: Election; order: number[]; official: Tally; study: Tally; opp?: Tally; focusNr?: number; limit?: number; mode?: MapMode;
+  election: Election; order: number[]; official: Tally; study: Tally; opp?: Tally; focusNr?: number; limit?: number; mode?: 'simulado' | 'oficial' | 'estudo';
 }) {
   const part = (nr: number) => ({
     o: mode === 'estudo' ? 0 : official[nr] ?? 0,
@@ -114,7 +92,3 @@ export function ResultBars({
     </div>
   );
 }
-
-export const Tag = ({ kind }: { kind: 'official' | 'study' | 'opp' }) => (
-  <span className={`tag ${kind}`}>{kind === 'official' ? 'Oficial · TSE' : kind === 'study' ? 'Seus votos · fictício' : 'Oposição · fictício'}</span>
-);

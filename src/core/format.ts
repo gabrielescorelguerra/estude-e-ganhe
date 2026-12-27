@@ -4,8 +4,8 @@ export const fmtInt = (n: number) => nf.format(Math.round(n));
 /** 1,2 mi · 340 mil · 950 */
 export function fmtCompact(n: number): string {
   const a = Math.abs(n);
-  if (a >= 1e6) return `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: a >= 1e7 ? 1 : 2 })} mi`;
-  if (a >= 1e4) return `${(n / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} mil`;
+  if (a >= 1e6) return `${(n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: a >= 1e7 ? 1 : 2 })}\u00a0mi`;
+  if (a >= 1e4) return `${(n / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}\u00a0mil`;
   return fmtInt(n);
 }
 
@@ -28,7 +28,7 @@ export function fmtDuration(totalSeconds: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   if (h === 0) return `${m} min`;
-  return `${h} h ${String(m).padStart(2, '0')} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
 }
 
 export function fmtHours(totalSeconds: number): string {
@@ -39,3 +39,8 @@ export const fmtDate = (ts: number) =>
   new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
 export const fmtTime = (ts: number) =>
   new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** tempo em minutos, para cima: 42 min · 1 h 20 min · 3 h */
+export const dur = (min: number) => { const m = Math.ceil(min - 1e-6); return m < 60 ? `${m}\u00a0min` : `${Math.floor(m / 60)}\u00a0h${m % 60 ? `\u00a0${m % 60}\u00a0min` : ''}`; };
+/** Perto do empate, duas casas: senão a virada aparece como 50,0%. */
+export const pct = (x: number) => fmtPct(x, Math.abs(x - 0.5) < 0.005 ? 2 : 1);

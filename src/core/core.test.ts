@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goalFor, planRate, niceRate, addDays, defaultMarginPct } from './plan';
-import { splitInt, applyStrategy } from './strategies';
+import { splitInt } from './strategies';
 import { elapsedSeconds, pauseSegments, resumeSegments, votesFor } from './timer';
 import { streak } from './stats';
 import { ufOfPlace, winnerOf, studyTally, allocKey } from './tally';
@@ -49,30 +49,9 @@ describe('timer', () => {
   });
 });
 
-describe('estratégias', () => {
-  const election = {
-    candidates: {}, rounds: [{ round: 1, candidates: [1, 2], totals: [] }, { round: 2, candidates: [1, 2], totals: [] }],
-    places: [
-      { id: 'AA', name: 'A', kind: 'uf', votes: [[0, 0], [100, 90]] },
-      { id: 'BB', name: 'B', kind: 'uf', votes: [[0, 0], [100, 40]] },
-      { id: 'CC', name: 'C', kind: 'uf', votes: [[0, 0], [10, 80]] },
-    ],
-  } as unknown as Election;
-  const ctx = { election, round: 2 as const, focusNr: 2, campaign: { allocations: {} } };
+describe('divisão', () => {
   it('splitInt preserva a soma', () => {
-    const p = splitInt(1000, [1, 1, 1]);
-    expect(p.reduce((a, b) => a + b, 0)).toBe(1000);
-  });
-  it('virar estados: enche o mais barato primeiro', () => {
-    const { placements } = applyStrategy({ kind: 'virar' }, 30, ctx);
-    // AA precisa de 11 (100-90+1), CC precisa de 1+... foco(2) já lidera CC (80>10); BB precisa 61
-    expect(placements).toEqual([{ place: 'AA', nr: 2, votes: 11 }, { place: 'BB', nr: 2, votes: 19 }]);
-  });
-  it('rodízio avança o cursor', () => {
-    const s = { kind: 'rodizio' as const, ufs: ['AA', 'BB'], cursor: 1 };
-    const r = applyStrategy(s, 10, ctx);
-    expect(r.placements[0].place).toBe('BB');
-    expect(r.next).toMatchObject({ cursor: 0 });
+    expect(splitInt(10, [1, 1, 1]).reduce((a, b) => a + b, 0)).toBe(10);
   });
 });
 

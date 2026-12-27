@@ -1,5 +1,5 @@
 /**
- * Som ambiente do modo limpo, gerado na hora com Web Audio (sem arquivos de música):
+ * Som ambiente do modo zen, gerado na hora com Web Audio (sem arquivos de música):
  * pads e sinos suaves, ambientes (chuva, ondas, vento, ruído marrom) e, opcionalmente, um áudio do próprio usuário.
  */
 export type Music = 'nenhuma' | 'pad' | 'padsinos' | 'sinos' | 'arquivo';
@@ -265,19 +265,19 @@ const open = () => new Promise<IDBDatabase>((res, rej) => {
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);
 });
-export async function saveUserAudio(file: File): Promise<boolean> {
+/** 'user' = música do modo zen; 'cena' = foto ou vídeo de fundo */
+type Chave = 'user' | 'cena';
+export interface Guardado { blob: Blob; name: string }
+export async function salvarArquivo(chave: Chave, file: File): Promise<boolean> {
   try {
     const db = await open();
-    await new Promise<void>((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put({ blob: file, name: file.name }, 'user'); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
+    await new Promise<void>((res, rej) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').put({ blob: file, name: file.name }, chave); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
     return true;
   } catch { return false; }
 }
-export async function loadUserAudio(): Promise<{ blob: Blob; name: string } | null> {
+export async function lerArquivo(chave: Chave): Promise<Guardado | null> {
   try {
     const db = await open();
-    return await new Promise((res) => { const q = db.transaction('files').objectStore('files').get('user'); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); });
+    return await new Promise((res) => { const q = db.transaction('files').objectStore('files').get(chave); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); });
   } catch { return null; }
-}
-export async function clearUserAudio() {
-  try { const db = await open(); await new Promise<void>((res) => { const tx = db.transaction('files', 'readwrite'); tx.objectStore('files').delete('user'); tx.oncomplete = () => res(); }); } catch { /* sem armazenamento */ }
 }

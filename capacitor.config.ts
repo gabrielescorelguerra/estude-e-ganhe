@@ -4,10 +4,10 @@ const config: CapacitorConfig = {
   appId: 'app.estudeeganhe',
   appName: 'Estude e Ganhe',
   webDir: 'dist',
-  backgroundColor: '#F3F0E8',
+  backgroundColor: '#FFFFFF',
   android: { allowMixedContent: false },
   plugins: {
-    LocalNotifications: { smallIcon: 'ic_stat_icon', iconColor: '#E3A008' },
+    LocalNotifications: { smallIcon: 'ic_stat_icon', iconColor: '#4F9D6B' },
   },
 };
 export default config;

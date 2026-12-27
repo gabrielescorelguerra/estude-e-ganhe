@@ -12,3 +12,4 @@ export { effectiveRate, rollEvent, rng, EVENT_CHANCE, EVENT_MIN_GAP_DAYS } from 
 export * from './pomodoro';
 export * from './timelapse';
 export * from './goals';
+export * from './caravana';

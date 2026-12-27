@@ -4,25 +4,20 @@ import { useUi, type Toast } from '../state/store';
 
 function Item({ t }: { t: Toast }) {
   const dismiss = useUi((s) => s.dismissToast);
-  useEffect(() => {
-    const id = setTimeout(() => dismiss(t.id), 6000);
-    return () => clearTimeout(id);
-  }, [t.id, dismiss]);
+  useEffect(() => { const id = setTimeout(() => dismiss(t.id), t.acao ? 7000 : 4500); return () => clearTimeout(id); }, [t.id, dismiss]);
   return (
-    <motion.button layout className={`toast ${t.tone}`} onClick={() => dismiss(t.id)}
-      initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.15 } }}
-      transition={{ type: 'spring', stiffness: 420, damping: 32 }}>
-      <span className="toast-mark" aria-hidden />
-      <span className="toast-body"><b>{t.title}</b><span>{t.text}</span></span>
-    </motion.button>
+    <motion.div className="eg-toast" data-tom={t.tone} onClick={() => dismiss(t.id)}
+      initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}>
+      <span><b>{t.title}</b>{t.text && <small>{t.text}</small>}</span>
+      {t.acao && <button onClick={t.acao.fazer}>{t.acao.rotulo}</button>}
+    </motion.div>
   );
 }
 
 export function Toasts() {
-  const toasts = useUi((s) => s.toasts);
-  return (
-    <div className="toasts" role="status" aria-live="polite">
-      <AnimatePresence initial={false}>{toasts.map((t) => <Item key={t.id} t={t} />)}</AnimatePresence>
-    </div>
-  );
+  // um por vez, para não cobrir a tela; o que dá para desfazer passa na frente
+  const t = useUi((s) => s.toasts.find((x) => x.acao) ?? s.toasts[0]);
+  const calma = useUi((s) => s.zenOpen || !!s.modal);
+  if (calma) return null; // no modo zen e nos fechos nada interrompe: os avisos esperam
+  return <div className="eg-toasts" role="status" aria-live="polite"><AnimatePresence mode="wait" initial={false}>{t && <Item key={t.id} t={t} />}</AnimatePresence></div>;
 }

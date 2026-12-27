@@ -52,13 +52,6 @@ export type Round = 1 | 2;
 /** votos por candidato (nr -> votos) */
 export type Tally = Record<number, number>;
 
-export type StrategyConfig =
-  | { kind: 'manual' }
-  | { kind: 'concentrar'; ufs: string[] }
-  | { kind: 'proporcional' }
-  | { kind: 'virar' }
-  | { kind: 'rodizio'; ufs: string[]; cursor: number };
-
 export interface Campaign {
   id: string;
   electionId: string;
@@ -78,7 +71,10 @@ export interface Campaign {
   mode: 'plano' | 'livre';
   /** alocações: chave `${lugar}|${nr}` -> votos. lugar = UF, "ZZ" ou código IBGE (município) */
   allocations: Record<string, number>;
-  strategy: StrategyConfig;
+  /** roteiro da caravana: estados (UF) na ordem escolhida. Vazio = o app sugere os mais rápidos */
+  route: string[];
+  /** todas as paradas viraram e o jogador ainda não escolheu outras */
+  routeDone: boolean;
   status: 'ativa' | 'vencida' | 'derrota';
   /** oposição ativa: minutos de meta não cumpridos viram votos do adversário */
   penalty: boolean;
@@ -115,7 +111,7 @@ export interface DaySnap { s: Record<string, number>; o: Record<string, number> 
 export interface FeedItem {
   id: string;
   day: string;
-  kind: 'contra' | 'evento' | 'perda' | 'meta';
+  kind: 'contra' | 'evento' | 'perda' | 'meta' | 'recuperado';
   title: string;
   text: string;
   tone: 'bom' | 'ruim' | 'neutro';
@@ -128,6 +124,8 @@ export interface Loss {
   /** dia de folga: sem votos para o adversário */
   free: boolean;
   rivalNr: number;
+  /** recuperado no dia seguinte: o adversário devolveu os votos */
+  recovered?: boolean;
 }
 
 export interface Session {
@@ -142,6 +140,8 @@ export interface Session {
   votes: number;
   /** blocos de foco concluídos (modo Pomodoro) */
   blocks?: number;
+  /** para onde foram os votos */
+  dest?: { uf: string; votos: number }[];
 }
 
 export interface Segment {

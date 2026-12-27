@@ -12,11 +12,12 @@ export default defineConfig({
       manifest: false, // usamos public/manifest.webmanifest
       injectRegister: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,woff2,json,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,woff2,json,jpg,webmanifest}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
       },
     }),
   ],
-  build: { target: 'es2020', chunkSizeWarningLimit: 700 },
+  // alvo antigo gera :-webkit-any(), que muda o peso dos seletores e quebra espaçamentos
+  build: { target: 'es2020', cssTarget: ['chrome111', 'safari16.4', 'firefox121'], chunkSizeWarningLimit: 700 },
 });

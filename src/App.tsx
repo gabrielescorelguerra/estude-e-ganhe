@@ -1,91 +1,134 @@
-import type { ReactElement } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { Count } from './ui/motion';
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
+import { App as Nativo } from '@capacitor/app';
+import { GegProvider, Lateral, NavegacaoInferior, type DestinoNav } from '@geg-labs/react';
+import { MotionConfig } from 'motion/react';
 import type { Election } from './core/types';
-import { applyStrategy, dayKey, elapsedSeconds, fmtClock, isRunning, secondsByDay, streak, winnerOf, addTallies, officialTally, studyTally, oppTally, BADGES, type BadgeStats } from './core';
-import { runSettlement } from './state/settle';
+import {
+  BADGES, addTallies, dayKey, devolver, fmtInt, officialTally, oppTally, perdaDeOntem, sameSnap, secondsByDay, snapOf, streak, studyTally, sum, winnerOf, type BadgeStats,
+} from './core';
+import { DEFAULT_ELECTION, loadElection, loadUfGeo } from './data/loader';
+import { isNative, onServiceButton, setKeepAwake, syncPhaseAlarm, syncReminders, syncSessionService } from './platform/native';
 import { runGoals } from './state/goalsRun';
-import { pomoView } from './core';
+import { runSettlement } from './state/settle';
+import { selectCampaign, useStore, useUi, type Tela } from './state/store';
+import { useGame, type Game } from './state/useGame';
+import { useJogo } from './state/useJogo';
+import { Ajustes } from './telas/Ajustes';
+import { Campanha } from './telas/Campanha';
+import { Hoje } from './telas/Hoje';
+import { Derrota, Vitoria } from './telas/Fechos';
+import { Nova } from './telas/Nova';
+import { Retrospectiva } from './telas/Retrospectiva';
+import { Roteiro } from './telas/Roteiro';
+import { Boletim, Sessao } from './telas/Sessao';
+import { TelaMapa } from './telas/TelaMapa';
 import { Toasts } from './ui/Toasts';
-import { Retrospective } from './features/retro/Retrospective';
-import { ZenMode } from './features/zen/ZenMode';
-import { snapOf, sameSnap } from './core';
+import { prepararFormas } from './ui/geo';
+import { Marca } from './ui/pecas';
 import { chime } from './ui/sound';
-import { onServiceButton, setKeepAwake, syncPhaseAlarm, syncReminders, syncSessionService } from './platform/native';
-import { DEFAULT_ELECTION, loadElection } from './data/loader';
-import { selectCampaign, useStore, useUi, type Tab } from './state/store';
-import { useGame } from './state/useGame';
-import { HomePage } from './features/home/HomePage';
-import { SettingsPage } from './features/settings/SettingsPage';
-import { IconChart, IconGear, IconHome, IconMap, IconTimer } from './ui/icons';
-import { StudyPage } from './features/timer/StudyPage';
-import { useNow } from './features/timer/useNow';
-import { MapPage } from './features/map/MapPage';
-import { ProgressPage } from './features/progress/ProgressPage';
-import { CampaignSetup } from './features/campaign/CampaignSetup';
-import { DefeatModal, StrategyModal, SummaryModal, VictoryModal } from './features/campaign/Modals';
+import { useMedia } from './ui/useMedia';
+import { Zen } from './zen/Zen';
 
-const TABS: [Tab, string, () => ReactElement][] = [
-  ['inicio', 'Início', IconHome], ['estudar', 'Estudar', IconTimer], ['mapa', 'Mapa', IconMap],
-  ['progresso', 'Progresso', IconChart], ['ajustes', 'Ajustes', IconGear],
-];
+const PERFIL = {
+  versao: 2 as const, nome: 'Estude e Ganhe',
+  marca: { primaria: '#4F9D6B', sobrescrever: { claro: { primaria: '#357550', 'primaria-texto': '#357550', 'icone-inicio': '#4F9D6B', 'icone-fim': '#357550' } } },
+  tipografia: { texto: 'jakarta' as const, numeros: 'igual' as const }, cabecalho: { estilo: 'neutro' as const }, cobrinha: { posicao: 'nenhuma' as const },
+  forma: { raio: 'suave' as const, densidade: 'padrao' as const, superficie: 'plana' as const, agrupamento: 'lista' as const },
+};
+const NAV: DestinoNav[] = [{ valor: 'hoje', rotulo: 'Hoje', icone: 'home' }, { valor: 'mapa', rotulo: 'Mapa', icone: 'globe' }, { valor: 'campanha', rotulo: 'Campanha', icone: 'chart' }, { valor: 'ajustes', rotulo: 'Ajustes', icone: 'gear' }];
+
+/** um erro numa tela não pode deixar o app em branco: os dados continuam salvos */
+class Rede extends Component<{ children: ReactNode }, { erro: boolean }> {
+  state = { erro: false };
+  static getDerivedStateFromError() { return { erro: true }; }
+  render() { return this.state.erro ? <Aviso titulo="Algo deu errado nesta tela" texto="Seus votos e sessões continuam salvos." rotulo="Recarregar" fazer={() => location.reload()} /> : this.props.children; }
+}
+const Aviso = ({ titulo, texto, rotulo, fazer }: { titulo: string; texto: string; rotulo: string; fazer: () => void }) => <div className="eg-aviso" role="alert"><h2>{titulo}</h2><p>{texto}</p><button onClick={fazer}>{rotulo}</button></div>;
 
 export default function App() {
-  const [election, setElection] = useState<Election | null>(null);
-  const [err, setErr] = useState(false);
+  const [election, setElection] = useState<Election | null>(null), [err, setErr] = useState(false);
+  const theme = useStore((s) => s.theme), sistema = useMedia('(prefers-color-scheme: dark)'), tema = theme === 'escuro' || (theme === 'auto' && sistema) ? 'escuro' : 'claro';
   // a eleição carregada acompanha a campanha ativa (cada campanha tem a sua)
   const wanted = useStore((s) => selectCampaign(s)?.electionId ?? DEFAULT_ELECTION);
-  const load = () => { setErr(false); loadElection(wanted).then(setElection).catch(() => setErr(true)); };
+  const load = () => { setErr(false); Promise.all([loadElection(wanted), loadUfGeo()]).then(([e, g]) => { prepararFormas(g); setElection(e); }).catch(() => setErr(true)); };
   useEffect(load, [wanted]);
-
-  if (err) return (
-    <div className="error">
-      <h2>Não foi possível carregar os dados eleitorais</h2>
-      <p className="muted">O app embarca um snapshot dos dados oficiais, então isso normalmente indica um problema de instalação ou de rede ao abrir pela primeira vez.</p>
-      <button className="btn" onClick={load}>Tentar de novo</button>
-    </div>
+  useEffect(() => { document.documentElement.dataset.tema = tema; document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.removeAttribute('media'); m.setAttribute('content', tema === 'escuro' ? '#131915' : '#FFFFFF'); }); }, [tema]);
+  return (
+    <GegProvider perfil={PERFIL} tema={tema} className="eg-raiz">
+      <MotionConfig reducedMotion="user"><Rede>
+        {err ? <Aviso titulo="Não consegui abrir os dados da eleição" texto="Eles vêm junto com o app. Confira a conexão, se for a primeira vez que você abre." rotulo="Tentar de novo" fazer={load} />
+          : !election || election.id !== wanted ? <div className="eg-aviso" role="status"><p>Abrindo a eleição…</p></div> : <Shell election={election} />}
+      </Rede></MotionConfig>
+    </GegProvider>
   );
-  if (!election || election.id !== wanted) return <div className="loading">Carregando eleição…</div>;
-  return <MotionConfig reducedMotion="user"><Shell election={election} /></MotionConfig>;
 }
 
 function Shell({ election }: { election: Election }) {
-  const { tab, setTab, campaignModal, openCampaign, zenOpen } = useUi();
-  const game = useGame(election);
-  const theme = useStore((s) => s.theme);
-  useEffect(() => {
-    const r = document.documentElement;
-    if (theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', theme === 'claro' ? 'light' : 'dark');
-  }, [theme]);
-  const { place, setStrategy, patchCampaign, campaigns, applySettlement, sessions, badges, unlockBadges, dailyGoalMin, goals, goalChecks, applyGoalResult } = useStore();
-  const toast = useUi((u) => u.toast);
+  const game = useGame(election), largo = useMedia('(min-width: 900px)');
+  useRotinas(election, game);
+  return (
+    <div className="eg-ap" id="ap" data-larg={largo ? 'computador' : 'celular'}>
+      {game ? <Dentro election={election} game={game} largo={largo} /> : <main className="eg-rola"><Nova election={election} game={null} modo="novo" /></main>}
+      <Toasts />
+    </div>
+  );
+}
+
+function Dentro({ election, game, largo }: { election: Election; game: Game; largo: boolean }) {
+  const { active, pending } = useStore(), { tela, ir, nova, zenOpen, setZenOpen, modal, setModal } = useUi(), j = useJogo(election, game);
+  const foco = !!active || !!pending || tela === 'nova' || tela === 'roteiro', chave = active ? 's' : pending ? 'f' : tela === 'nova' ? `nova-${nova}` : tela;
+  useEffect(() => { if (!active) setZenOpen(false); }, [active, setZenOpen]);
+  return (
+    <div className="eg-corpo" style={{ ['--eu' as string]: j.eu.color, ['--rival' as string]: j.rival.color }}>
+      {!foco && largo && <Lateral itens={NAV} valor={tela} aoMudar={(x) => ir(x as Tela)} marca={<Marca />} nome="Estude e Ganhe" />}
+      <main className="eg-rola" key={chave}>
+        {active ? <Sessao j={j} /> : pending ? <Boletim j={j} />
+          : tela === 'hoje' ? <Hoje j={j} largo={largo} /> : tela === 'roteiro' ? <Roteiro j={j} /> : tela === 'mapa' ? <TelaMapa j={j} largo={largo} /> : tela === 'campanha' ? <Campanha j={j} /> : tela === 'nova' ? <Nova election={election} game={game} modo={nova} /> : <Ajustes j={j} />}
+      </main>
+      {!foco && !largo && <NavegacaoInferior itens={NAV} valor={tela} aoMudar={(x) => ir(x as Tela)} />}
+      {zenOpen && active && <Zen j={j} fechar={() => setZenOpen(false)} />}
+      {!active && !pending && modal === 'vitoria' && <Vitoria j={j} />}
+      {!active && !pending && modal === 'derrota' && <Derrota j={j} />}
+      {modal === 'retro' && <Retrospectiva election={election} game={game} fechar={() => setModal(null)} />}
+    </div>
+  );
+}
+
+/** O que roda por trás das telas: relógio, avisos, fechamento dos dias, metas, conquistas, vitória e derrota. */
+function useRotinas(election: Election, game: Game | null) {
+  const { patchCampaign, campaigns, applySettlement, sessions, badges, unlockBadges, dailyGoalMin, goals, goalChecks, applyGoalResult } = useStore();
+  const toast = useUi((u) => u.toast), setModal = useUi((u) => u.setModal);
+  // com sessão ou boletim em aberto, o dia ainda pode receber estudo: nada é apurado
+  const ocupado = useStore((s) => !!s.active || !!s.pending);
   const [today, setToday] = useState(() => dayKey(Date.now()));
   useEffect(() => {
     const id = setInterval(() => setToday(dayKey(Date.now())), 30000);
     return () => clearInterval(id);
   }, []);
 
-  // sem campanha: onboarding obrigatório
-  useEffect(() => { if (campaigns.length === 0) openCampaign('novo'); }, [campaigns.length, openCampaign]);
+  // um “Desfazer” antigo não pode mexer na sessão nova
+  useEffect(() => { if (ocupado) useUi.setState((s) => ({ toasts: s.toasts.filter((t) => !t.acao) })); }, [ocupado]);
 
-  // distribuição automática do saldo
-  const wallet = game?.wallet ?? 0;
-  const strat = game?.campaign.strategy;
+  // botão Voltar do Android: fecha o que estiver aberto, volta para Hoje e só então sai
   useEffect(() => {
-    if (!game || wallet <= 0 || !strat || strat.kind === 'manual') return;
-    const c = game.campaign;
-    const { placements, next } = applyStrategy(strat, wallet, { election, round: c.round, focusNr: c.focusNr, campaign: c });
-    if (placements.length) place(c.id, placements);
-    if (next !== strat) setStrategy(c.id, next);
-  }, [wallet, strat, game, election, place, setStrategy]);
+    if (!isNative) return;
+    const h = Nativo.addListener('backButton', () => {
+      const u = useUi.getState();
+      const folha = document.querySelector<HTMLElement>('.eg-veu');
+      if (folha) folha.click();
+      else if (u.zenOpen) u.setZenOpen(false);
+      else if (u.modal) u.setModal(null);
+      else if (u.tela !== 'hoje') u.ir('hoje');
+      else void Nativo.minimizeApp();
+    });
+    return () => { void h.then((x) => x.remove()); };
+  }, []);
 
   // ---- Pomodoro, segundo plano, lembretes ----
   const active = useStore((s) => s.active);
   const pomodoro = useStore((s) => s.pomodoro);
   const reminders = useStore((s) => s.reminders);
   const prefs = useStore((s) => s.prefs);
-  const setSummary = useUi((u) => u.setSummary);
   const focusName = election.candidates[game?.campaign.focusNr ?? -1]?.name ?? '';
   const rivalName = election.candidates[game?.goal.rivalNr ?? -1]?.name ?? '';
 
@@ -121,7 +164,7 @@ function Shell({ election }: { election: Election }) {
     let off = () => {};
     void onServiceButton((id) => {
       const st = useStore.getState();
-      if (id === 2) { const s = st.finish(); if (s) setSummary(s); return; }
+      if (id === 2) { st.finish(); return; }
       const a = st.active;
       if (!a) return;
       if (a.pomo?.phase === 'pausa') st.skipBreak();
@@ -129,7 +172,7 @@ function Shell({ election }: { election: Election }) {
       else st.resume();
     }).then((o) => { off = o; });
     return () => off();
-  }, [setSummary]);
+  }, []);
 
   // tela ligada enquanto estuda
   useEffect(() => {
@@ -153,7 +196,7 @@ function Shell({ election }: { election: Election }) {
   // fechamento dos dias: metas não cumpridas, contra-ataque e eventos
   const camp = game?.campaign;
   useEffect(() => {
-    if (!game || !camp || camp.status !== 'ativa' || camp.mode === 'livre' || game.goal.reached) return;
+    if (!game || !camp || ocupado || camp.status !== 'ativa' || camp.mode === 'livre' || game.goal.reached) return;
     if (!camp.penalty && !camp.reactive && !camp.eventsOn) return;
     const s = runSettlement({ campaign: camp, sessions, election, today, rivalNr: game.goal.rivalNr });
     if (!s) return;
@@ -161,24 +204,35 @@ function Shell({ election }: { election: Election }) {
     // avisa dos fatos mais recentes (no máximo 2)
     s.feed.filter((f) => f.kind !== 'perda' || f.tone === 'ruim').slice(0, 2)
       .forEach((f) => toast({ title: f.title, text: f.text, tone: f.tone }));
-  }, [camp, game, sessions, today, election, applySettlement, toast]);
+  }, [camp, game, sessions, today, election, ocupado, applySettlement, toast]);
+
+  // ontem perdido, recuperado hoje: o adversário devolve os votos
+  const recover = useStore((s) => s.recover);
+  const perda = camp?.penalty ? perdaDeOntem(camp.losses, today) : null;
+  useEffect(() => {
+    if (!camp || !perda || perda.recovered || studiedToday < (camp.dailyGoalMin + perda.shortMin) * 60) return;
+    const quem = election.candidates[perda.rivalNr].name, text = `${quem} devolveu ${fmtInt(perda.votes)} votos.`;
+    const op = devolver(camp.opposition, perda, election.places.map((p) => p.id), election.places.map((p) => sum(officialTally(election, camp.round, p.id))));
+    recover(camp.id, perda.day, op, { id: `${camp.id}-rec-${perda.day}`, day: today, kind: 'recuperado', tone: 'bom', title: 'Ontem recuperado', text });
+    toast({ title: 'Ontem recuperado', text, tone: 'bom' });
+  }, [camp, perda, studiedToday, today, election, recover, toast]);
 
   // prazo encerrado sem o objetivo: derrota
-  const lost = game?.expired && game.campaign.status === 'ativa' && game.campaign.mode !== 'livre';
+  const lost = game?.expired && !ocupado && game.campaign.status === 'ativa' && game.campaign.mode !== 'livre';
   useEffect(() => {
     if (!game || !lost) return;
     patchCampaign(game.campaign.id, { status: 'derrota' });
-    openCampaign('derrota');
-  }, [lost, game, patchCampaign, openCampaign]);
+    setModal('derrota');
+  }, [lost, game, patchCampaign, setModal]);
 
   // metas semanais: prêmio ao cumprir, punição quando a semana fecha sem cumprir
   useEffect(() => {
-    if (!game || !camp || camp.status !== 'ativa' || camp.mode === 'livre' || game.goal.reached) return;
+    if (!game || !camp || ocupado || camp.status !== 'ativa' || camp.mode === 'livre' || game.goal.reached) return;
     const r = runGoals({ campaign: camp, goals, checks: goalChecks, sessions, election, today, rivalNr: game.goal.rivalNr });
     if (!r) return;
     applyGoalResult(camp.id, r);
     r.feed.slice(0, 2).forEach((f) => toast({ title: f.title, text: f.text, tone: f.tone }));
-  }, [camp, game, goals, goalChecks, sessions, today, election, applyGoalResult, toast]);
+  }, [camp, game, goals, goalChecks, sessions, today, election, ocupado, applyGoalResult, toast]);
 
   // histórico diário (alimenta a retrospectiva)
   const recordHistory = useStore((s) => s.recordHistory);
@@ -224,89 +278,6 @@ function Shell({ election }: { election: Election }) {
   useEffect(() => {
     if (!game || !reached || game.campaign.mode === 'livre') return;
     patchCampaign(game.campaign.id, { status: 'vencida' });
-    openCampaign('vitoria');
-  }, [reached, game, patchCampaign, openCampaign]);
-
-  return (
-    <div className="app">
-      <header className="header">
-        <div className="header-in">
-          <span className="brand">
-            <svg viewBox="0 0 512 512" aria-hidden><rect width="512" height="512" rx="112" fill="#17171a" /><circle cx="256" cy="246" r="150" fill="none" stroke="#f0b52e" strokeWidth="32" /><path d="M256 246V140M256 246l72 44" fill="none" stroke="#f1f1ee" strokeWidth="32" strokeLinecap="round" /></svg>
-            <span className="bt">Estude <i>&amp;</i> Ganhe</span>
-          </span>
-          <nav className="nav" aria-label="Seções">
-            {TABS.map(([t, l]) => (
-              <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)}>
-                {tab === t && <motion.i layoutId="navpill" className="navpill" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
-                <span>{l}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="header-right">
-            {game && (
-              <>
-                <span className="small muted hide-m">Saldo <b className="num study-text"><Count value={Math.max(0, game.wallet)} /></b></span>
-                <button className="chip" onClick={() => openCampaign('replanejar')} title="Replanejar campanha">
-                  <span className="dot" style={{ background: election.candidates[game.campaign.focusNr].color }} />
-                  {election.candidates[game.campaign.focusNr].name} · {game.campaign.round}º turno
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="main">
-        <motion.div key={tab} className="view" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}>
-          {game && tab === 'inicio' && <HomePage election={election} />}
-          {tab === 'ajustes' && <SettingsPage election={election} />}
-          {game && tab === 'estudar' && <StudyPage election={election} />}
-          {game && tab === 'mapa' && <MapPage election={election} game={game} />}
-          {tab === 'progresso' && <ProgressPage election={election} />}
-          {!game && <div className="loading">Crie sua primeira campanha para começar</div>}
-        </motion.div>
-      </main>
-
-      <Toasts />
-      <Dock election={election} />
-      <nav className="tabbar" aria-label="Seções">
-        {TABS.map(([t, l, Icon]) => <button key={t} aria-current={tab === t ? 'page' : undefined} onClick={() => setTab(t)}>{tab === t && <motion.i layoutId="tabmark" className="tabmark" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}<Icon /><span>{l}</span></button>)}
-      </nav>
-
-      {(campaignModal === 'novo' || campaignModal === 'avancar' || (campaignModal === 'replanejar' && game)) && (
-        <CampaignSetup election={election} mode={campaignModal} game={game} />
-      )}
-      {campaignModal === 'estrategia' && game && <StrategyModal game={game} />}
-      {campaignModal === 'vitoria' && game && <VictoryModal election={election} game={game} />}
-      {campaignModal === 'derrota' && game && <DefeatModal election={election} game={game} />}
-      {campaignModal === 'retro' && game && <Retrospective election={election} game={game} />}
-      {zenOpen && game && <ZenMode election={election} game={game} />}
-      <SummaryModal election={election} game={game} />
-    </div>
-  );
-}
-
-/** mini-cronômetro nas telas que não são "Estudar" */
-function Dock({ election }: { election: Election }) {
-  const { active, pause, resume, finish } = useStore();
-  const { tab, setTab, setSummary } = useUi();
-  const running = !!active && isRunning(active);
-  const pomodoro = useStore((s) => s.pomodoro);
-  const now = useNow(!!active);
-  const dv = active ? pomoView(active, pomodoro, now) : null;
-  const show = !!active && tab !== 'estudar';
-  return (
-    <AnimatePresence>
-      {show && active && (
-    <motion.div className="dock" initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}>
-      <span className="t num">{fmtClock(dv ? dv.remainingSec : elapsedSeconds(active, now))}</span>
-      <span className="grow small muted">{dv ? (dv.phase === 'foco' ? `Foco ${dv.blockInCycle}/${pomodoro.cycles}` : 'Pausa') : running ? 'Estudando' : 'Em pausa'}{active.label ? ` · ${active.label}` : ''} · {election.year}</span>
-      {dv && dv.phase !== 'foco' ? <button className="btn ghost small" onClick={useStore.getState().skipBreak}>Pular pausa</button> : running ? <button className="btn ghost small" onClick={pause}>Pausar</button> : <button className="btn small" onClick={resume}>Retomar</button>}
-      <button className="btn study small" onClick={() => { const s = finish(); if (s) setSummary(s); }}>Finalizar</button>
-      <button className="link small hide-m" onClick={() => setTab('estudar')}>Abrir</button>
-    </motion.div>
-      )}
-    </AnimatePresence>
-  );
+    setModal('vitoria');
+  }, [reached, game, patchCampaign, setModal]);
 }

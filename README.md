@@ -5,13 +5,17 @@ Cronômetro de estudos que transforma tempo em **votos fictícios** numa eleiç�
 Veja a proposta e as decisões de projeto em [`docs/PROPOSTA.md`](docs/PROPOSTA.md).
 
 ## Como funciona
-1. Você escolhe uma eleição (hoje: Presidente 2022), o turno e o candidato.
+1. Você escolhe a eleição (presidente 2022, 2018, 2014 ou 2010), o turno e o candidato.
 2. Define um **prazo** e uma **meta diária**. O app calcula quantos votos vale cada minuto para a vitória ser alcançável: `taxa = votos que faltam ÷ (dias × minutos por dia)`.
-3. Cada sessão vira votos. Você os distribui no mapa (estado ou município) ou escolhe uma estratégia automática.
-4. No 1º turno, ao atingir o objetivo (chegar ao 2º turno), a campanha avança para o 2º.
+3. Monta a **caravana**: os estados por onde quer passar, na ordem que quiser.
+4. Estuda. O estado da vez vai enchendo com a sua cor; quando vira, os votos seguem para a próxima parada.
+5. No fim, o **boletim** mostra o tempo e para onde os votos vão. Dá para corrigir antes de guardar, e desfazer depois.
+6. No 1º turno, ao atingir o objetivo (chegar ao 2º turno), a campanha avança para o 2º.
+
+O som que toca ao guardar é uma recriação do aviso da urna, não uma gravação. Ele liga e desliga em **Ajustes → Som da urna**, separado dos outros sons.
 
 ## Desafios e eventos
-- **Oposição ativa:** cada minuto da meta diária não cumprido dá votos ao adversário (metade da taxa); uma folga por semana.
+- **Oposição ativa:** cada minuto da meta diária não cumprido dá votos ao adversário (metade da taxa); uma folga por semana. Quem repõe no dia seguinte o tempo perdido recebe esses votos de volta.
 - **Adversário reage:** no fim do dia ele responde com 25% do que você colocou nos 3 estados onde mais investiu.
 - **Eventos:** debate, apoio, escândalo, boato, greve, pesquisa. O sorteio é reproduzível (campanha + dia) e quem cumpre a meta tem mais chance de boas notícias.
 - **Conquistas** globais, com avisos na tela.
@@ -21,7 +25,7 @@ Veja a proposta e as decisões de projeto em [`docs/PROPOSTA.md`](docs/PROPOSTA.
 ```bash
 npm install
 npm run dev      # servidor local
-npm test         # núcleo: taxa, estratégias, cronômetro, estatísticas
+npm test         # núcleo: taxa, caravana, cronômetro, estatísticas, migração
 npm run build    # produção em dist/
 ```
 
@@ -34,5 +38,10 @@ O mesmo código vira APK com Capacitor: `npm run cap:sync` e depois abra `androi
 ## Site (GitHub Pages)
 O workflow `pages.yml` publica o app como site estático a cada push na branch padrão. Para ligar: **Settings → Pages → Source: GitHub Actions**. O endereço fica `https://<usuario>.github.io/estude-e-ganhe/`. O app instala como PWA e funciona offline depois da primeira visita.
 
-## Modo limpo
-Em **Estudar → Modo limpo**: tela só com o relógio. Dá para escolher o que aparece (matéria, votos, meta, fase do Pomodoro, candidato, hora), a fonte e a espessura, o tamanho, cores e uma imagem de fundo do próprio aparelho.
+## Modo zen
+Durante a sessão, toque em **Zen**: só o relógio sobre uma cena calma. Dá para trocar a cena (ou usar uma foto ou vídeo do aparelho), a música, o som de fundo, a fonte, o tamanho e o que aparece junto.
+
+## Código
+- `src/core`: regras do jogo, sem interface. `src/state`: dados salvos e ações. `src/telas`: uma tela por arquivo. `src/ui`: peças comuns. `src/zen`: modo zen.
+- A aparência usa o GEG design (`@geg-labs/*`); `src/ui/estilo.css` tem só o que é deste app.
+- `prototipos/geg` guarda os protótipos que deram origem a esta versão.

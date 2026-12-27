@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { geoMercator, geoPath } from 'd3-geo';
 import { motion } from 'motion/react';
-import type { Election, Tally } from '../../core/types';
+import type { Election, Tally } from '../core/types';
 import {
   buildFrames, fmtCompact, fmtDuration, fmtInt, officialTally, winnerOf, addTallies, dayKey, sum, type Frame,
-} from '../../core';
-import { loadUfGeo, type GeoFC } from '../../data/loader';
-import type { Game } from '../../state/useGame';
-import { useStore, useUi } from '../../state/store';
-import { ResultBars } from '../../ui/bits';
-import { IconPlay } from '../../ui/icons';
+} from '../core';
+import { loadUfGeo, type GeoFC } from '../data/loader';
+import type { Game } from '../state/useGame';
+import { useStore } from '../state/store';
+import { ResultBars } from '../ui/bits';
+import { Botao, BotaoIcone, Segmentado } from '@geg-labs/react';
 
 const tallyOf = (m: Record<string, number>, uf?: string): Tally => {
   const t: Tally = {};
@@ -24,8 +24,7 @@ const tallyOf = (m: Record<string, number>, uf?: string): Tally => {
 const fmtDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function Retrospective({ election, game }: { election: Election; game: Game }) {
-  const { openCampaign } = useUi();
+export function Retrospectiva({ election, game, fechar }: { election: Election; game: Game; fechar: () => void }) {
   const sessions = useStore((s) => s.sessions);
   const c = game.campaign;
   const today = dayKey(Date.now());
@@ -86,10 +85,10 @@ export function Retrospective({ election, game }: { election: Election; game: Ga
     <motion.div className="retro" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} role="dialog" aria-modal="true" aria-label="Retrospectiva da campanha">
       <header className="retro-head">
         <div>
-          <span className="caps">Retrospectiva · {election.title} · {c.round}º turno</span>
-          <h2>Dia {idx + 1} de {frames.length} <span className="muted">· {fmtDay(f.day)}</span></h2>
+          <small>Retrospectiva, {c.round}º turno de {election.year}</small>
+          <h2>Dia {idx + 1} de {frames.length} <span >· {fmtDay(f.day)}</span></h2>
         </div>
-        <button className="btn ghost small" onClick={() => openCampaign(null)}>Fechar</button>
+        <BotaoIcone icone="x" rotulo="Fechar" aoPressionar={fechar} />
       </header>
 
       <div className="retro-body">
@@ -101,7 +100,7 @@ export function Retrospective({ election, game }: { election: Election; game: Ga
               const changed = idx > 0 && winnerOf(at(prev, p.id))?.nr !== w?.nr;
               return (
                 <path key={`${p.id}-${changed ? idx : 'x'}`} d={p.d} className={`rt-uf${changed ? ' blink' : ''}`}
-                  fill={w ? election.candidates[w.nr].color : 'var(--map-empty)'} fillOpacity={w ? 0.42 + Math.min(0.58, w.margin * 2.4) : 1} />
+                  fill={w ? election.candidates[w.nr].color : 'var(--geg-superficie-2)'} fillOpacity={w ? 0.42 + Math.min(0.58, w.margin * 2.4) : 1} />
               );
             })}
           </svg>
@@ -109,29 +108,29 @@ export function Retrospective({ election, game }: { election: Election; game: Ga
 
         <aside className="retro-side">
           {estimated && idx <= frames.findIndex((x) => x.day === estimatedUntil) && (
-            <p className="small banner">Estes dias são uma estimativa a partir do seu ritmo de estudo: a campanha foi criada antes do registro diário. Do dia seguinte em diante o histórico é exato.</p>
+            <p className="eg-corrido">Estes dias são uma estimativa a partir do seu ritmo de estudo: a campanha foi criada antes do registro diário. Do dia seguinte em diante o histórico é exato.</p>
           )}
           <ResultBars election={election} order={order} official={offNat} study={natStudy} opp={natOpp} mode="simulado" focusNr={c.focusNr} limit={c.round === 1 ? 4 : 2} />
           <div className="retro-day">
-            <div className="caps">Neste dia</div>
-            <p><b className="num">{fmtDuration(f.minutes * 60)}</b> de estudo{f.votes > 0 && <> · <b className="num study-text">+{fmtInt(f.votes)}</b> votos</>}</p>
+            <h3>Neste dia</h3>
+            <p><b>{fmtDuration(f.minutes * 60)}</b> de estudo{f.votes > 0 && <> · <b>+{fmtInt(f.votes)}</b> votos</>}</p>
             {f.feed.length > 0 && (
-              <ul className="feed">
-                {f.feed.map((x) => <li key={x.id} className={x.tone}><i className="mk" /><span><b>{x.title}</b><span className="small muted">{x.text}</span></span></li>)}
+              <ul className="eg-noticias">
+                {f.feed.map((x) => <li key={x.id} style={{ ['--c' as string]: x.tone === 'ruim' ? election.candidates[game.goal.rivalNr].color : x.tone === 'bom' ? election.candidates[c.focusNr].color : 'var(--geg-texto-2)' }}><b>{x.title}</b><small>{x.text}</small></li>)}
               </ul>
             )}
-            <p className="small muted">{flips(f)} {flips(f) === 1 ? 'estado virado' : 'estados virados'} em relação ao resultado oficial.</p>
+            <p className="eg-corrido">{flips(f)} {flips(f) === 1 ? 'estado virado' : 'estados virados'} em relação ao resultado oficial.</p>
           </div>
 
           {isEnd && (
             <motion.div className="retro-report" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="caps">Relatório</div>
+              <h3>Relatório</h3>
               <ul className="report-list">
-                <li><span>Estudo total</span><b className="num">{fmtDuration(totalSec)}</b></li>
-                <li><span>Dias estudados</span><b className="num">{activeDays} de {frames.length}</b></li>
-                <li><span>Melhor dia</span><b className="num">{fmtDuration(bestDay * 60)}</b></li>
-                <li><span>Votos de estudo</span><b className="num study-text">{fmtCompact(sum(natStudy))}</b></li>
-                <li><span>Estados virados</span><b className="num">{flips(f)}</b></li>
+                <li><span>Estudo total</span><b>{fmtDuration(totalSec)}</b></li>
+                <li><span>Dias estudados</span><b>{activeDays} de {frames.length}</b></li>
+                <li><span>Melhor dia</span><b>{fmtDuration(bestDay * 60)}</b></li>
+                <li><span>Votos de estudo</span><b>{fmtCompact(sum(natStudy))}</b></li>
+                <li><span>Estados virados</span><b>{flips(f)}</b></li>
                 <li><span>Oficial</span><b>{offWin ? election.candidates[offWin.nr].name : '—'}</b></li>
                 <li><span>Com seus votos</span><b>{lead ? election.candidates[lead.nr].name : '—'}</b></li>
               </ul>
@@ -141,13 +140,9 @@ export function Retrospective({ election, game }: { election: Election; game: Ga
       </div>
 
       <footer className="retro-controls">
-        <button className="btn" onClick={() => { if (isEnd) { setIdx(0); setPlaying(true); } else setPlaying(!playing); }} aria-label={playing ? 'Pausar' : 'Reproduzir'}>
-          {playing ? 'Pausar' : isEnd ? 'Rever' : <><IconPlay /> Reproduzir</>}
-        </button>
+        <Botao icone={playing ? undefined : 'play'} aoPressionar={() => { if (isEnd) { setIdx(0); setPlaying(true); } else setPlaying(!playing); }}>{playing ? 'Pausar' : isEnd ? 'Rever' : 'Reproduzir'}</Botao>
         <input type="range" min={0} max={last} value={idx} onChange={(e) => { setPlaying(false); setIdx(+e.target.value); }} aria-label="Dia da campanha" />
-        <div className="seg" role="group" aria-label="Velocidade">
-          {[1, 2, 4].map((s) => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}
-        </div>
+        <Segmentado rotulo="Velocidade" opcoes={['1', '2', '4'].map((x) => ({ valor: x, rotulo: `${x}×` }))} valor={String(speed)} aoMudar={(x) => setSpeed(+x)} />
       </footer>
     </motion.div>
   );

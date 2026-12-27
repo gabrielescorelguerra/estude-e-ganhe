@@ -4,8 +4,8 @@
   "description": "Transforme tempo de estudo em votos fictícios numa eleição real do passado.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F3F0E8",
-  "theme_color": "#15140F",
+  "background_color": "#FFFFFF",
+  "theme_color": "#357550",
   "lang": "pt-BR",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }
