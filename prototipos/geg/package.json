@@ -1,0 +1,11 @@
+{
+  "name": "prototipos-geg",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build" },
+  "dependencies": {
+    "@geg-labs/core": "https://github.com/geg-labs/geg-design/releases/download/v1.0.0/geg-labs-core-1.0.0.tgz",
+    "@geg-labs/fonts": "https://github.com/geg-labs/geg-design/releases/download/v1.0.0/geg-labs-fonts-1.0.0.tgz",
+    "@geg-labs/react": "https://github.com/geg-labs/geg-design/releases/download/v1.0.0/geg-labs-react-1.0.0.tgz"
+  }
+}
