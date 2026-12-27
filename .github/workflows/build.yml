@@ -73,7 +73,10 @@ jobs:
       - name: Publicar para a GEG Store
         if: steps.chave.outputs.fixa == 'true'
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "build-${{ github.run_number }}" estude-e-ganhe.apk --target "$GITHUB_SHA" --title "build-${{ github.run_number }}" --notes "Build automático"
+        run: |
+          gh release create "build-${{ github.run_number }}" estude-e-ganhe.apk --target "$GITHUB_SHA" --title "build-${{ github.run_number }}" --notes "Build automático"
+          # a loja usa a primeira release com APK: a de teste não pode competir com a oficial
+          gh release delete apk-latest --yes --cleanup-tag || true
       - name: Publicar APK de teste
         if: steps.chave.outputs.fixa == 'false'
         uses: softprops/action-gh-release@v2
